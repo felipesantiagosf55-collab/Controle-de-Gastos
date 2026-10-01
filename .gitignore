@@ -1,0 +1,4 @@
+.env
+database.sqlite
+uploads/avatars/*
+!uploads/avatars/.gitkeep

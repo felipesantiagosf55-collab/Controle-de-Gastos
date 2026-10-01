@@ -1,0 +1,1 @@
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS bloqueado_ate DATETIME NULL AFTER tentativas_login;
