@@ -34,6 +34,59 @@ final class PdoLancamentoRepository
     }
 
     /**
+     * Todos os lançamentos do usuário, para exportar.
+     *
+     * Traz o nome e o tipo da categoria porque um arquivo exportado precisa
+     * se explicar sozinho: `categoria_id = 7` não diz nada fora do banco.
+     *
+     * Em ordem crescente, ao contrário do dashboard: quem abre um extrato numa
+     * planilha lê do começo do período para o fim.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function paraExportar(int $userId, ?string $de = null, ?string $ate = null): array
+    {
+        $sql = "SELECT l.data_competencia AS data, l.tipo, c.nome AS categoria,
+                       c.tipo AS categoria_tipo, l.descricao, l.valor,
+                       l.despesa_fixa_id IS NOT NULL AS de_despesa_fixa
+                  FROM lancamentos l
+                  JOIN categorias c ON c.id = l.categoria_id
+                 WHERE l.usuario_id = ?";
+        $parametros = [$userId];
+
+        if ($de !== null) {
+            $sql .= ' AND l.data_competencia >= ?';
+            $parametros[] = $de;
+        }
+
+        if ($ate !== null) {
+            $sql .= ' AND l.data_competencia <= ?';
+            $parametros[] = $ate;
+        }
+
+        $statement = $this->pdo->prepare($sql . ' ORDER BY l.data_competencia, l.id');
+        $statement->execute($parametros);
+
+        return array_values($statement->fetchAll());
+    }
+
+    /**
+     * Os anos em que há lançamento, do mais novo para o mais velho.
+     *
+     * @return list<int>
+     */
+    public function anosComLancamento(int $userId): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT DISTINCT YEAR(data_competencia) AS ano
+               FROM lancamentos WHERE usuario_id = ? ORDER BY ano DESC'
+        );
+        $statement->execute([$userId]);
+
+        return array_values(array_map(intval(...), $statement->fetchAll(\PDO::FETCH_COLUMN)));
+    }
+
+    /**
      * O INSERT ... SELECT é o que prende a categoria ao dono: categoria de
      * outro usuário, ou que não seja variável, insere zero linhas em vez de
      * criar o gasto. Por isso o retorno importa a quem importa em lote.

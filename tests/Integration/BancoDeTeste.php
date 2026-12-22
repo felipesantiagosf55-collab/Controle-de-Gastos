@@ -74,20 +74,37 @@ final class BancoDeTeste
     }
 
     /** @return array<string, string> */
+    /**
+     * Configuração do banco de teste, do `.env` ou do ambiente.
+     *
+     * A variável de ambiente ganha do arquivo, e é isso que faz o CI rodar:
+     * lá não existe `.env`, e o banco é um serviço configurado por variável.
+     *
+     * @return array<string, string>
+     */
     private static function lerEnv(): array
     {
+        $valores = [];
         $caminho = dirname(__DIR__, 2) . '/.env';
-        if (!is_file($caminho)) {
-            return [];
+
+        if (is_file($caminho)) {
+            foreach (file($caminho, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $linha) {
+                if (str_starts_with(trim($linha), '#') || !str_contains($linha, '=')) {
+                    continue;
+                }
+                [$chave, $valor] = explode('=', $linha, 2);
+                $valores[trim($chave)] = trim($valor);
+            }
         }
 
-        $valores = [];
-        foreach (file($caminho, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $linha) {
-            if (str_starts_with(trim($linha), '#') || !str_contains($linha, '=')) {
-                continue;
+        foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'] as $chave) {
+            $doAmbiente = getenv($chave);
+
+            // === false, e não empty(): senha vazia é uma senha válida, e é
+            // justamente a do serviço de banco no CI.
+            if ($doAmbiente !== false) {
+                $valores[$chave] = $doAmbiente;
             }
-            [$chave, $valor] = explode('=', $linha, 2);
-            $valores[trim($chave)] = trim($valor);
         }
 
         return $valores;

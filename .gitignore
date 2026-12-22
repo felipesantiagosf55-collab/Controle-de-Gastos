@@ -5,3 +5,7 @@ public/uploads/avatars/*
 # Dev
 /vendor/
 /.phpunit.cache/
+
+# Backups de todas as contas. Nunca versionar: é o arquivo mais sensível da
+# instalação, e um commit dele é irreversível no histórico.
+/backups/

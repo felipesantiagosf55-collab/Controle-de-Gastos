@@ -29,6 +29,7 @@ $icones = [
     // Folha com seta para dentro: o arquivo que entra. Não repete a seta
     // de /renda, que num trilho só de ícones viraria o mesmo desenho.
     '/importar' => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M12 11.5v5M9.8 14.3l2.2 2.2 2.2-2.2"/>',
+    '/exportar' => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M12 17v-5.5M9.8 13.7 12 11.5l2.2 2.2"/>',
     // Pessoa: só aparece quando não há foto.
     '/perfil' => '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/>',
 ];
@@ -48,6 +49,7 @@ $grupos = [
         '/categorias' => 'Categorias',
         '/cartoes' => 'Cartões',
         '/importar' => 'Importar',
+        '/exportar' => 'Exportar',
     ],
     [
         '/perfil' => 'Perfil',

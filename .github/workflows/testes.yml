@@ -1,0 +1,78 @@
+# Roda a suíte a cada push e pull request.
+#
+# O projeto já tinha testes e análise estática; faltava alguém executá-los sem
+# depender de lembrar. O valor não é hoje, é daqui a alguns meses, quando uma
+# mudança numa parte esquecida quebrar outra.
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  suite:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      # Uma versão falhar não deve esconder o resultado da outra.
+      fail-fast: false
+      matrix:
+        # 8.2 é a que roda no XAMPP aqui; 8.3 é a checagem de que o código
+        # continua válido na próxima. O composer.json pede >=8.2.
+        php: ['8.2', '8.3']
+
+    services:
+      # MariaDB, não MySQL: é o que vem no XAMPP, então o CI testa o mesmo
+      # banco que a aplicação usa de verdade.
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: meus_gastos_test
+        ports:
+          - 3306:3306
+        # Sem isto os testes começam antes de o banco aceitar conexão.
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      # BancoDeTeste acrescenta o sufixo _test e recria o banco do zero a
+      # partir das migrações, então aqui vai o nome da aplicação.
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_NAME: meus_gastos
+      DB_USER: root
+      DB_PASSWORD: ''
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar o PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          # As mesmas extensões que a aplicação usa: pdo_mysql para o banco,
+          # zlib e mbstring para a leitura de PDF.
+          extensions: pdo_mysql, mbstring, zlib
+          coverage: none
+
+      - name: Instalar as dependências de desenvolvimento
+        # A aplicação não tem dependência de runtime; o Composer só traz
+        # PHPUnit e PHPStan. --no-progress deixa o log legível.
+        uses: ramsey/composer-install@v3
+        with:
+          composer-options: --no-progress
+
+      - name: Conferir a sintaxe de todo arquivo PHP
+        # Barato e pega o erro bobo antes de subir o banco.
+        run: find app public tests -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
+      - name: Análise estática
+        run: composer stan
+
+      - name: Testes
+        run: composer test

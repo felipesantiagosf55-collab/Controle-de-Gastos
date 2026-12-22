@@ -89,6 +89,16 @@ Os testes se dividem em dois grupos:
   nunca toca o banco da aplicação. Sem MySQL no ambiente, cada teste se marca
   como *skipped* em vez de falhar.
 
+### Integração contínua
+
+`.github/workflows/testes.yml` roda lint, PHPStan e PHPUnit a cada push e pull
+request, em PHP 8.2 e 8.3. O banco dos testes de integração é um serviço
+MariaDB — e não MySQL, porque MariaDB é o que vem no XAMPP: o CI testa o mesmo
+banco que a aplicação usa de verdade.
+
+Em CI não existe `.env`, então `BancoDeTeste` também lê variáveis de ambiente,
+e elas ganham do arquivo quando as duas existem.
+
 ## Interface
 
 Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
@@ -264,6 +274,84 @@ Os testes montam PDFs pequenos em `tests/Unit/PdfDeMentira.php` em vez de
 guardar uma fatura de exemplo: fatura é documento financeiro de alguém, e gerar
 o arquivo deixa escrever de propósito o caso difícil — total que não fecha,
 glifo sem mapa, stream comprimido.
+
+## Exportar lançamentos
+
+O sistema aprendeu a importar antes de saber exportar, e isso é uma dívida: um
+app de finanças que só aceita dados prende quem o usa.
+
+`/exportar` dá ao usuário o **CSV dos próprios lançamentos**, para abrir numa
+planilha e conferir. Sai no formato que o Excel em português espera — separador
+`;`, vírgula decimal e BOM, sem o qual ele come os acentos. Dá para filtrar por
+ano.
+
+Como esse formato é o mesmo que `ExtratoCsv` lê, **o arquivo exportado volta
+pelo `/importar`**. Serve para levar dados de uma instalação para outra sem
+mexer no banco. Tem teste fixando o ida-e-volta.
+
+### Injeção de fórmula
+
+É o motivo de `App\Core\Planilha` existir em vez de um `implode(';', ...)`.
+
+Uma célula que começa com `=`, `+`, `-` ou `@` é **executada como fórmula** ao
+abrir no Excel ou no Google Planilhas, não exibida como texto. Isso pesa mais
+aqui do que na maioria dos sistemas: as descrições vêm de extrato bancário e de
+fatura em PDF, texto que o usuário não escreveu nem revisou linha a linha. Um
+estabelecimento chamado `=HYPERLINK(...)` viraria link clicável na planilha de
+quem exportou.
+
+A defesa é prefixar com apóstrofo, que o Excel lê como "isto é texto". Número
+negativo escapa da regra: `-50` não é fórmula, e marcá-lo como texto estragaria
+a soma na planilha — que é justamente para o que ela serve.
+
+Baixar é `POST` com CSRF, não `GET`. Um GET que devolve todos os gastos da
+pessoa é um link, e não há motivo para deixar a porta encostada quando fechá-la
+custa um formulário.
+
+## Backup de todas as contas
+
+Coisa diferente da exportação acima, com outro dono e outro risco. A exportação
+é do usuário e só enxerga os próprios dados; o backup é de quem administra a
+instalação e enxerga tudo. Por isso ele **não fica na interface**: vive em
+`/backup.php?token=...`, com `BACKUP_TOKEN` do `.env` (mínimo de 32 caracteres,
+comparado com `hash_equals`).
+
+### Onde o arquivo fica
+
+Em `backups/`, **irmã de `public/`, não dentro dela** — não existe URL que
+chegue até lá. O nome leva sufixo aleatório e a pasta ganha um `.htaccess` que
+nega tudo, para o caso de um dia ser servida por configuração errada. `backups/`
+está no `.gitignore`: um commit desse arquivo é irreversível no histórico.
+
+A página **não entrega o arquivo**; ela grava e responde o que gravou. O token
+viaja na URL e fica no histórico do navegador e no log do servidor — para rodar
+a migração uma vez isso passa, para um arquivo com os dados de todo mundo,
+baixável por quem vir o log, não. Pegue por FTP ou pelo gerenciador de arquivos
+da hospedagem. Guarda os 5 mais recentes.
+
+### Sem hash de senha, de propósito
+
+Com o hash dentro, o arquivo deixa de ser "dados" e vira credencial: quem o
+pegasse levaria material para quebrar senhas offline. **O custo é real:
+restaurar recria os dados, não os logins** — as contas voltam sem senha
+utilizável.
+
+### Como ele roda sem cron
+
+A InfinityFree não tem cron no plano gratuito (existiu e foi desligado),
+serviços de cron externos esbarram na proteção deles, e não há shell, então
+`mysqldump` está fora. Em vez de agendador, `BACKUP_AUTOMATICO_DIAS` faz o
+backup **pegar carona**: quando alguém abre o painel e o último já passou do
+prazo, gera um antes de responder. Vazio ou `0` desliga — é o padrão, e o certo
+em desenvolvimento.
+
+Parece remendo e é melhor do que parece: **se ninguém usou o site, não há nada
+novo para guardar**. Um cron sobre dados parados só produziria cópias iguais. O
+que a carona não garante é o intervalo — duas semanas sem entrar e o backup tem
+duas semanas, mas também tem tudo, porque nada mudou.
+
+A geração nunca derruba a página: se falhar, a falha vai para o log e o painel
+responde normalmente.
 
 ### Barra lateral
 
@@ -476,6 +564,8 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
 | GET | `/importar` | Tela de envio do extrato |
 | POST | `/importar` | Lê o arquivo e mostra a revisão (não grava) |
 | POST | `/importar/confirmar` | Grava as linhas confirmadas |
+| GET | `/exportar` | Tela de exportação |
+| POST | `/exportar/csv` | Baixa os lançamentos em planilha |
 
 ## Segurança
 

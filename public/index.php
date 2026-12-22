@@ -7,11 +7,13 @@ use App\Controllers\AuthController;
 use App\Controllers\CartaoController;
 use App\Controllers\CategoryController;
 use App\Controllers\DashboardController;
+use App\Controllers\ExportacaoController;
 use App\Controllers\FinanceController;
 use App\Controllers\GastoController;
 use App\Controllers\ImportacaoController;
 use App\Controllers\ProfileController;
 use App\Controllers\RegisterController;
+use App\Core\Config;
 use App\Core\Database;
 use App\Core\ErrorHandler;
 use App\Core\Request;
@@ -28,6 +30,9 @@ use App\Seeders\CategoriaSeeder;
 use App\Services\AuthService;
 use App\Services\DashboardService;
 use App\Services\DespesaFixaService;
+use App\Services\BackupAutomatico;
+use App\Services\BackupGeralService;
+use App\Services\ExportacaoService;
 use App\Services\FechamentoMensalService;
 use App\Services\ImportacaoService;
 use App\Services\ProfileService;
@@ -80,12 +85,19 @@ $dashboard = new DashboardController(
     $rendas,
     $relatorios,
     $categorias,
-    $cartoes
+    $cartoes,
+    new BackupAutomatico(
+        new BackupGeralService($pdo, dirname(__DIR__) . '/backups'),
+        (float) Config::get('BACKUP_AUTOMATICO_DIAS', 0)
+    )
 );
 $gastos = new GastoController($lancamentos, $historico, $categorias, $fechamento);
 $financas = new FinanceController($despesasFixas, $rendas, $historico, $categorias, $fechamento);
 $categoriasCtrl = new CategoryController($categorias);
 $cartoesCtrl = new CartaoController($cartoes);
+$exportar = new ExportacaoController(
+    new ExportacaoService($lancamentos)
+);
 $importar = new ImportacaoController(
     new ImportacaoService($pdo, $lancamentos, $historico),
     $categorias,
@@ -138,6 +150,9 @@ $router->post('/cartoes', [$cartoesCtrl, 'store']);
 $router->post('/cartoes/{id}/editar', [$cartoesCtrl, 'update']);
 $router->post('/cartoes/{id}/ativar', [$cartoesCtrl, 'toggle']);
 $router->post('/cartoes/{id}/excluir', [$cartoesCtrl, 'destroy']);
+
+$router->get('/exportar', [$exportar, 'index']);
+$router->post('/exportar/csv', [$exportar, 'csv']);
 
 $router->get('/importar', [$importar, 'index']);
 $router->post('/importar', [$importar, 'analisar']);

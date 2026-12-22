@@ -10,6 +10,7 @@ use App\Core\Response;
 use App\Repositories\PdoCartaoRepository;
 use App\Repositories\PdoCategoryRepository;
 use App\Repositories\PdoRendaRepository;
+use App\Services\BackupAutomatico;
 use App\Services\RelatorioService;
 use App\Services\DashboardService;
 use App\Services\FechamentoMensalService;
@@ -22,12 +23,17 @@ final class DashboardController
         private readonly PdoRendaRepository $rendas,
         private readonly RelatorioService $relatorios,
         private readonly PdoCategoryRepository $categorias,
-        private readonly PdoCartaoRepository $cartoes
+        private readonly PdoCartaoRepository $cartoes,
+        private readonly BackupAutomatico $backup
     ) {}
 
     public function index(): void
     {
         AuthMiddleware::require();
+
+        // Sem cron na hospedagem, o backup pega carona aqui. Ele se decide
+        // sozinho pela idade do último e nunca propaga erro: ver BackupAutomatico.
+        $this->backup->talvezGerar();
 
         $userId = (int) $_SESSION['user_id'];
         $this->closing->executar($userId);

@@ -957,6 +957,33 @@ td input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--t
     margin-top: 1.5rem;
 }
 
+/* ------------------------------------------------------------- exportar */
+
+/* Os cartões desta tela não têm tabela dentro, então precisam do respiro que
+   a tabela daria sozinha. */
+.corpo-do-card { padding: 1.25rem 1.5rem 1.5rem; }
+.corpo-do-card .nota { margin-bottom: 1rem; }
+
+/* Rótulo, seletor e botão na mesma linha, alinhados pela base: o botão fica
+   na altura do campo, não do rótulo acima dele. */
+.linha-de-acao {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+}
+.linha-de-acao button { margin: 0; }
+
+/* O label dos formulários cresce para ocupar a linha (flex-grow: 1). Aqui isso
+   jogava o botão para a borda do cartão, longe do campo que ele aciona — e um
+   seletor de ano não precisa de 700px de largura. */
+.linha-de-acao label {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+}
+.linha-de-acao select { min-width: 10rem; max-width: 14rem; }
+
 /* ------------------------------------------------------- tabela do gráfico */
 
 .tabela-do-grafico { margin-top: 1.25rem; font-size: 0.875rem; }
