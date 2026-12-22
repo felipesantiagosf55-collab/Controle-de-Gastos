@@ -50,6 +50,32 @@ final class PdoLancamentoRepository
     }
 
     /**
+     * Chaves "data|descrição|valor" que o usuário já tem no período.
+     *
+     * É assim que a importação reconhece o que já entrou: sem isso, reenviar
+     * o mesmo arquivo dobraria todos os gastos, calado.
+     *
+     * @return array<string, true>
+     */
+    public function chavesNoPeriodo(int $userId, string $de, string $ate): array
+    {
+        $statement = $this->pdo->prepare(
+            "SELECT CONCAT_WS('|', data_competencia, descricao, CAST(valor AS CHAR)) AS chave
+               FROM lancamentos
+              WHERE usuario_id = ? AND tipo = 'gasto'
+                AND data_competencia BETWEEN ? AND ?"
+        );
+        $statement->execute([$userId, $de, $ate]);
+
+        $chaves = [];
+        foreach ($statement->fetchAll(\PDO::FETCH_COLUMN) as $chave) {
+            $chaves[(string) $chave] = true;
+        }
+
+        return $chaves;
+    }
+
+    /**
      * Um gasto variável editável.
      *
      * Exclui de propósito os gerados por despesa fixa (`despesa_fixa_id`

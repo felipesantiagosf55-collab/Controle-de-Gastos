@@ -1,0 +1,171 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\AuthMiddleware;
+use App\Core\Csrf;
+use App\Core\ExtratoCsv;
+use App\Core\Flash;
+use App\Core\Request;
+use App\Core\Response;
+use App\Repositories\PdoCartaoRepository;
+use App\Repositories\PdoCategoryRepository;
+use App\Services\ImportacaoService;
+
+/**
+ * Importar extrato em dois passos: analisar e confirmar.
+ *
+ * Entre um e outro as linhas ficam na sessão, não no formulário. Isso não é
+ * só comodidade: o que o navegador devolve pode vir alterado, e aqui o que se
+ * grava é exatamente o que foi lido do arquivo. Do formulário vêm apenas as
+ * escolhas do usuário — quais linhas e em que categoria.
+ *
+ * O arquivo em si nunca é guardado. Ele é lido da pasta temporária, virado em
+ * linhas e descartado: um extrato no disco é passivo sem contrapartida.
+ */
+final class ImportacaoController
+{
+    private const TAMANHO_MAXIMO = 1048576; // 1 MB; extrato de cartão é texto
+    private const CHAVE_NA_SESSAO = 'importacao_linhas';
+
+    public function __construct(
+        private readonly ImportacaoService $importacao,
+        private readonly PdoCategoryRepository $categorias,
+        private readonly PdoCartaoRepository $cartoes
+    ) {}
+
+    public function index(): void
+    {
+        AuthMiddleware::require();
+
+        Response::view('importar', [
+            'csrf' => Csrf::token(),
+            'cartoes' => $this->cartoes->doUsuario((int) $_SESSION['user_id'], false),
+            'categorias' => $this->categorias->doUsuario((int) $_SESSION['user_id'], 'variavel'),
+            'linhas' => null,
+            'problemas' => [],
+        ]);
+    }
+
+    public function analisar(Request $request): void
+    {
+        $userId = $this->iniciarEscrita($request);
+
+        $arquivo = $_FILES['extrato'] ?? null;
+
+        if (!is_array($arquivo) || ($arquivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $this->falhar('Escolha um arquivo CSV para enviar.');
+        }
+        if (($arquivo['size'] ?? 0) <= 0 || $arquivo['size'] > self::TAMANHO_MAXIMO) {
+            $this->falhar('O arquivo está vazio ou passa de 1 MB.');
+        }
+        if (!is_uploaded_file($arquivo['tmp_name'])) {
+            $this->falhar('Envio inválido. Tente novamente.');
+        }
+
+        $conteudo = file_get_contents($arquivo['tmp_name']);
+
+        if ($conteudo === false) {
+            $this->falhar('Não consegui ler o arquivo enviado.');
+        }
+
+        // Um CSV é texto. Byte nulo denuncia binário disfarçado de .csv.
+        if (str_contains($conteudo, "\0")) {
+            $this->falhar('Isso não parece um arquivo CSV — envie o extrato em texto, não um PDF ou planilha.');
+        }
+
+        $lido = ExtratoCsv::ler($conteudo);
+
+        if ($lido['linhas'] === []) {
+            Flash::erros($lido['problemas'] !== [] ? $lido['problemas'] : ['Não encontrei nenhum lançamento no arquivo.']);
+            Response::redirect('/importar');
+        }
+
+        $_SESSION[self::CHAVE_NA_SESSAO] = $lido['linhas'];
+
+        Response::view('importar', [
+            'csrf' => Csrf::token(),
+            'cartoes' => $this->cartoes->doUsuario($userId, false),
+            'categorias' => $this->categorias->doUsuario($userId, 'variavel'),
+            'linhas' => $this->importacao->analisar($userId, $lido['linhas']),
+            'problemas' => $lido['problemas'],
+        ]);
+    }
+
+    public function confirmar(Request $request): void
+    {
+        $userId = $this->iniciarEscrita($request);
+
+        /** @var list<array{data: string, descricao: string, valor: float, credito: bool}> $linhas */
+        $linhas = $_SESSION[self::CHAVE_NA_SESSAO] ?? [];
+
+        if ($linhas === []) {
+            $this->falhar('A análise expirou. Envie o arquivo de novo.');
+        }
+
+        $escolhidas = $request->input('importar');
+        $categorias = $request->input('categoria');
+
+        if (!is_array($escolhidas) || $escolhidas === []) {
+            $this->falhar('Marque pelo menos um lançamento para importar.');
+        }
+
+        $categoriaPorLinha = [];
+        foreach ($escolhidas as $indice) {
+            $i = (int) $indice;
+            $categoria = is_array($categorias) ? (int) ($categorias[$i] ?? 0) : 0;
+
+            if ($categoria > 0) {
+                $categoriaPorLinha[$i] = $categoria;
+            }
+        }
+
+        if ($categoriaPorLinha === []) {
+            $this->falhar('Escolha uma categoria para os lançamentos marcados.');
+        }
+
+        try {
+            $resultado = $this->importacao->confirmar($userId, $linhas, $categoriaPorLinha);
+        } catch (\RuntimeException $erro) {
+            // Transação revertida: nada entrou. Dizer isso evita o usuário
+            // reimportar achando que entrou pela metade.
+            $this->falhar($erro->getMessage() . ' Nenhum lançamento foi importado.');
+        }
+
+        unset($_SESSION[self::CHAVE_NA_SESSAO]);
+
+        if ($resultado['gravados'] > 0) {
+            Flash::sucesso($resultado['gravados'] === 1
+                ? '1 lançamento importado.'
+                : $resultado['gravados'] . ' lançamentos importados.');
+        }
+
+        if ($resultado['recusados'] !== []) {
+            Flash::erros(array_map(
+                static fn (string $motivo): string => 'Não importado: ' . $motivo,
+                $resultado['recusados']
+            ));
+        }
+
+        Response::redirect('/dashboard');
+    }
+
+    private function falhar(string $mensagem): never
+    {
+        Flash::erro($mensagem);
+        Response::redirect('/importar');
+    }
+
+    private function iniciarEscrita(Request $request): int
+    {
+        AuthMiddleware::require();
+
+        if (!Csrf::valido($request)) {
+            Flash::erro('A página ficou aberta tempo demais e o formulário expirou. Tente de novo.');
+            Response::redirect('/importar');
+        }
+
+        return (int) $_SESSION['user_id'];
+    }
+}

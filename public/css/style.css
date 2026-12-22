@@ -910,6 +910,30 @@ td.acoes details[open] > .form-linha button {
 }
 td.ciclo { color: var(--tinta-media); font-size: 0.9375rem; }
 td.ciclo small { color: var(--tinta-fraca); }
+/* ------------------------------------------------------ importar extrato */
+
+.dica { color: var(--tinta-fraca); font-size: 0.875rem; }
+
+/* A tabela de revisão tem controles dentro das células; sem isto eles ficam
+   com a altura de um formulário solto e a linha cresce o dobro. */
+td select,
+td input[type="checkbox"] { margin: 0; }
+td select {
+    /* Nome de categoria cortado ("Alimenta…") não deixa conferir o que se
+       está escolhendo, que é o ponto desta tela. */
+    min-width: 11rem;
+    max-width: 100%;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.875rem;
+}
+td input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--tinta); }
+
+.acoes-do-rodape {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin-top: 1.5rem;
+}
 /* ------------------------------------------------------- tabela do gráfico */
 
 .tabela-do-grafico { margin-top: 1.25rem; font-size: 0.875rem; }

@@ -143,6 +143,56 @@ vencimento 10/12/2026 e próximo fechamento 05/01/2027 — os três batem.
 
 O banco também segura a faixa, com `CHECK (dia BETWEEN 1 AND 31)` nas duas
 colunas: um dia inválido vindo por outro caminho viraria data errada silenciosa.
+## Importar extrato
+
+Lê o CSV que o banco exporta e lança os gastos. **Em dois passos: analisar e
+confirmar.** A primeira tela mostra o que entraria; nada é gravado até você
+conferir e clicar.
+
+Isso não é cerimônia. Importação de arquivo erra calada — valor grudado no
+estabelecimento errado parece plausível e ninguém percebe meses depois. A
+conferência humana é parte do desenho.
+
+Entre os dois passos as linhas ficam **na sessão, não no formulário**: o que se
+grava é o que foi lido do arquivo, não o que o navegador devolveu. Do formulário
+vêm só as escolhas — quais linhas e em que categoria. E `confirmar()` refaz a
+análise antes de gravar, porque entre ver a tela e clicar o mês pode ter fechado.
+
+O arquivo nunca é guardado: é lido da pasta temporária e descartado. Um extrato
+no disco é passivo sem contrapartida.
+
+### O que cada linha vira
+
+| Situação | O que acontece |
+|---|---|
+| **Novo** | entra, na categoria que você escolher |
+| **Já lançado** | fica de fora — reenviar o mesmo arquivo não duplica |
+| **Mês fechado** | fica de fora, pela mesma regra do resto do sistema |
+| **Pagamento** | fica de fora: valor negativo é o pagamento da fatura, não gasto |
+
+O pagamento é o caso que mais engana. Ele vem como `"- 340,34"`, e lançá-lo
+contaria o dinheiro duas vezes — uma na compra, outra no pagamento dela.
+`Entrada::dinheiro()` devolve `null` para negativo, então ler o extrato com ela
+perderia a linha sem avisar; é por isso que `ExtratoCsv` lê o valor por conta
+própria e separa sinal de grandeza.
+
+A duplicata é reconhecida por `data|descrição|valor` do que já existe no período.
+Comparar com `FORMAT(valor, 2)` não serviria: ela escreve `1,008.23`, com
+separador de milhar, e nenhum valor acima de mil casaria.
+
+### Formatos aceitos
+
+Não há padrão entre bancos, então `App\Core\ExtratoCsv` lida com o que aparece:
+cabeçalho em português ou inglês, vírgula ou ponto-e-vírgula separando colunas,
+vírgula decimal, BOM do Excel, arquivo em Latin-1 e data em `AAAA-MM-DD` ou
+`DD/MM/AAAA`. Linha ruim é pulada e relatada com o número da linha, em vez de
+derrubar o arquivo inteiro.
+
+Uma sutileza: `createFromFormat` aceita `31/02` e devolve `03/03` calado. A data
+só é aceita se, convertida de volta a texto, continuar igual à original.
+
+PDF ainda não é lido — o texto sai sem as colunas alinhadas, e importar valor
+no estabelecimento errado seria pior que não importar.
 ### Barra lateral
 
 Trilho estreito só de ícones (4,75rem), com a foto no topo. Abre de dois jeitos,
@@ -351,6 +401,9 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
 | POST | `/cartoes/{id}/editar` | Edita nome e os dias de fechamento e vencimento |
 | POST | `/cartoes/{id}/ativar` | Desativa ou reativa (desativado não avisa) |
 | POST | `/cartoes/{id}/excluir` | Remove um cartão |
+| GET | `/importar` | Tela de envio do extrato |
+| POST | `/importar` | Lê o arquivo e mostra a revisão (não grava) |
+| POST | `/importar/confirmar` | Grava as linhas confirmadas |
 
 ## Segurança
 

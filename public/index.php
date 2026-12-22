@@ -9,6 +9,7 @@ use App\Controllers\CategoryController;
 use App\Controllers\DashboardController;
 use App\Controllers\FinanceController;
 use App\Controllers\GastoController;
+use App\Controllers\ImportacaoController;
 use App\Controllers\ProfileController;
 use App\Controllers\RegisterController;
 use App\Core\Database;
@@ -28,6 +29,7 @@ use App\Services\AuthService;
 use App\Services\DashboardService;
 use App\Services\DespesaFixaService;
 use App\Services\FechamentoMensalService;
+use App\Services\ImportacaoService;
 use App\Services\ProfileService;
 use App\Services\RegisterService;
 use App\Services\RelatorioService;
@@ -84,6 +86,11 @@ $gastos = new GastoController($lancamentos, $historico, $categorias, $fechamento
 $financas = new FinanceController($despesasFixas, $rendas, $historico, $categorias, $fechamento);
 $categoriasCtrl = new CategoryController($categorias);
 $cartoesCtrl = new CartaoController($cartoes);
+$importar = new ImportacaoController(
+    new ImportacaoService($pdo, $lancamentos, $historico),
+    $categorias,
+    $cartoes
+);
 
 $router = new Router();
 
@@ -131,5 +138,9 @@ $router->post('/cartoes', [$cartoesCtrl, 'store']);
 $router->post('/cartoes/{id}/editar', [$cartoesCtrl, 'update']);
 $router->post('/cartoes/{id}/ativar', [$cartoesCtrl, 'toggle']);
 $router->post('/cartoes/{id}/excluir', [$cartoesCtrl, 'destroy']);
+
+$router->get('/importar', [$importar, 'index']);
+$router->post('/importar', [$importar, 'analisar']);
+$router->post('/importar/confirmar', [$importar, 'confirmar']);
 
 $router->dispatch(Request::capture());
