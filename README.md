@@ -143,6 +143,7 @@ vencimento 10/12/2026 e próximo fechamento 05/01/2027 — os três batem.
 
 O banco também segura a faixa, com `CHECK (dia BETWEEN 1 AND 31)` nas duas
 colunas: um dia inválido vindo por outro caminho viraria data errada silenciosa.
+
 ## Importar extrato
 
 Lê o CSV que o banco exporta e lança os gastos. **Em dois passos: analisar e
@@ -191,8 +192,79 @@ derrubar o arquivo inteiro.
 Uma sutileza: `createFromFormat` aceita `31/02` e devolve `03/03` calado. A data
 só é aceita se, convertida de volta a texto, continuar igual à original.
 
-PDF ainda não é lido — o texto sai sem as colunas alinhadas, e importar valor
-no estabelecimento errado seria pior que não importar.
+A fatura em PDF também é lida; a seção abaixo conta como.
+
+## Ler a fatura em PDF
+
+O mesmo `/importar` aceita a fatura do cartão em PDF. Ela passa pela mesma tela
+de revisão e pela mesma gravação do CSV: muda só quem lê os bytes.
+
+**Sem biblioteca nova.** O projeto continua com zero dependências de runtime.
+Foi uma decisão medida, não teimosia: o trabalho que uma biblioteca de PDF faria
+é extrair texto com coordenadas, e o parser do layout da fatura seria nosso de
+qualquer jeito. Uma sonda no arquivo real mostrou que PHP puro dá conta — 6.694
+caracteres, nenhum sem decodificar. A alternativa pesava LGPL num projeto MIT,
+estava em "manutenção limitada", e neste PDF cinco dos sete `/ToUnicode` vêm
+vazios, então ela também não teria o mapa pronto.
+
+### A conferência que torna isso aceitável
+
+A fatura imprime o próprio total. `ExtratoPdf` soma o que leu e compara. **Não
+batendo, nada é importado.** Sem essa trava, um erro de layout entraria como um
+número plausível e ninguém conferiria de novo; com ela, ou está certo ou falha
+alto.
+
+A trava já pegou um erro de verdade durante o desenvolvimento: a fatura traz
+dois "Total" — o dos lançamentos (R$ 1.008,23) e, páginas adiante, o de
+lançamentos futuros (R$ 8.669,07). Pegar o último fazia a conferência recusar
+uma fatura perfeitamente legível. Vale o primeiro depois das transações.
+
+### Em que mês o gasto entra
+
+Todas as linhas entram na **data de vencimento da fatura**, não na data da
+compra. Uma fatura de dezembro traz compras de abril, agosto e setembro — são
+parcelas. Lançar cada uma no mês da compra espalharia uma fatura por oito meses,
+a maioria já fechada, e não responderia a pergunta que importa: quanto esta
+fatura custa. O número da parcela vai para a descrição
+(`MERCADOLIVRE*ASUS (parcela 8/21)`), para a linha continuar dizendo a verdade.
+
+Essa escolha dissolve um segundo problema de graça: as datas das compras vêm sem
+ano, e adivinhar o ano de uma parcela 8 de 21 seria chute. O vencimento vem
+completo no cabeçalho.
+
+### Como o texto sai do PDF
+
+`App\Core\Pdf` faz o trabalho mecânico, em três etapas que valem conhecer:
+
+1. O arquivo é uma lista de objetos; os de conteúdo são streams comprimidos com
+   zlib, que o PHP já tem.
+2. O stream é uma sequência de operadores. Texto fica entre `BT` e `ET`,
+   posicionado por `Td`/`TD`/`Tm`.
+3. **O texto não são letras: são índices de glifo.** Quem traduz é o `/ToUnicode`
+   da fonte. É este passo que derruba a leitura ingênua — sem o CMap, o stream
+   devolve lixo que parece texto corrompido.
+
+Depois `Pdf` agrupa os pedaços por altura. É esse agrupamento que resolve o
+problema que condenaria a ideia inteira: ler o PDF por ordem de escrita entrega
+as colunas desencontradas e gruda o valor de uma compra no nome de outra.
+
+Um detalhe que quase custou caro: `mb_chr(0x30)` devolve `"0"`, que o PHP trata
+como falso. Escrito com `?:`, todo zero do documento virava `?` e R$ 1.008,23
+saía R$ 1.??8,23 sem erro nenhum. O teste `testOZeroNaoViraInterrogacao` existe
+para isso.
+
+### Limites
+
+O leitor foi escrito para o layout da fatura do Mercado Pago; outro banco
+provavelmente usa outro. Nesse caso ele recusa com explicação, e o caminho é o
+CSV. PDF protegido por senha e fatura escaneada (texto em imagem) não são lidos
+— a segunda precisaria de OCR.
+
+Os testes montam PDFs pequenos em `tests/Unit/PdfDeMentira.php` em vez de
+guardar uma fatura de exemplo: fatura é documento financeiro de alguém, e gerar
+o arquivo deixa escrever de propósito o caso difícil — total que não fecha,
+glifo sem mapa, stream comprimido.
+
 ### Barra lateral
 
 Trilho estreito só de ícones (4,75rem), com a foto no topo. Abre de dois jeitos,

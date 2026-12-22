@@ -45,9 +45,9 @@ $novas = $contagem[ImportacaoService::NOVA] ?? 0;
 <?php if ($linhas === null): ?>
 
     <p class="nota">
-        Envie o CSV que o banco exporta e confira o que será lançado antes de salvar.
-        Nada entra no sistema sem a sua conferência, e o arquivo não fica guardado —
-        ele é lido e descartado.
+        Envie o CSV que o banco exporta ou a fatura do cartão em PDF, e confira o
+        que será lançado antes de salvar. Nada entra no sistema sem a sua
+        conferência, e o arquivo não fica guardado — ele é lido e descartado.
     </p>
 
     <?php if ($categorias === []): ?>
@@ -58,20 +58,34 @@ $novas = $contagem[ImportacaoService::NOVA] ?? 0;
     <?php else: ?>
         <form method="post" action="/importar" enctype="multipart/form-data" class="form-card">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-            <label>Arquivo CSV
-                <input type="file" name="extrato" accept=".csv,text/csv,text/plain" required>
+            <label>Extrato em CSV ou fatura em PDF
+                <input type="file" name="extrato" accept=".csv,.pdf,text/csv,text/plain,application/pdf" required>
             </label>
             <button type="submit">Analisar arquivo</button>
         </form>
     <?php endif; ?>
 
     <p class="nota">
-        Por enquanto só CSV. A fatura em PDF ainda não é lida — o formato não traz
-        as colunas alinhadas, e importar valor no estabelecimento errado seria pior
-        que não importar.
+        No PDF a leitura só passa se a soma dos lançamentos bater com o total que a
+        própria fatura imprime. Não batendo, nada é importado: uma linha lida errado
+        vira um número plausível, e é melhor falhar alto do que lançar errado em
+        silêncio. O leitor foi escrito para a fatura do Mercado Pago; outro banco
+        provavelmente usa outro layout — nesse caso, use o CSV.
     </p>
 
 <?php else: ?>
+
+    <?php if ($conferencia !== null): ?>
+        <p class="aviso aviso-ok"><?= $e($conferencia) ?></p>
+    <?php endif; ?>
+
+    <?php if ($vindoDePdf): ?>
+        <p class="nota">
+            Tudo entra na data de vencimento da fatura, porque é quando o dinheiro
+            sai. As parcelas são de compras antigas; lançar cada uma no mês da compra
+            espalharia esta fatura por vários meses já fechados.
+        </p>
+    <?php endif; ?>
 
     <p class="nota">
         <strong><?= count($linhas) ?> <?= count($linhas) === 1 ? 'linha lida' : 'linhas lidas' ?></strong><?php
@@ -116,7 +130,7 @@ $novas = $contagem[ImportacaoService::NOVA] ?? 0;
                     <h2>O que será lançado</h2>
                     <span class="tabela-total"><?= $novas ?> de <?= count($linhas) ?></span>
                 </header>
-                <div class="tabela-wrapper">
+                <div class="tabela-wrapper tabela-revisao">
                     <table>
                         <thead>
                             <tr>
@@ -142,7 +156,7 @@ $novas = $contagem[ImportacaoService::NOVA] ?? 0;
                                     <?php endif; ?>
                                 </td>
                                 <td class="principal"><?= $e($linha['descricao']) ?></td>
-                                <td><?= $e(implode('/', array_reverse(explode('-', $linha['data'])))) ?></td>
+                                <td class="data"><?= $e(implode('/', array_reverse(explode('-', $linha['data'])))) ?></td>
                                 <td class="valor"><?= $e($moeda($linha['valor'])) ?></td>
                                 <td>
                                     <?php if ($nova): ?>

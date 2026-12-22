@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\AuthMiddleware;
 use App\Core\Csrf;
 use App\Core\ExtratoCsv;
+use App\Core\ExtratoPdf;
 use App\Core\Flash;
 use App\Core\Request;
 use App\Core\Response;
@@ -26,7 +27,7 @@ use App\Services\ImportacaoService;
  */
 final class ImportacaoController
 {
-    private const TAMANHO_MAXIMO = 1048576; // 1 MB; extrato de cartão é texto
+    private const TAMANHO_MAXIMO = 5242880; // 5 MB: CSV é minúsculo, PDF de fatura tem ~100 KB
     private const CHAVE_NA_SESSAO = 'importacao_linhas';
 
     public function __construct(
@@ -45,6 +46,8 @@ final class ImportacaoController
             'categorias' => $this->categorias->doUsuario((int) $_SESSION['user_id'], 'variavel'),
             'linhas' => null,
             'problemas' => [],
+            'conferencia' => null,
+            'vindoDePdf' => false,
         ]);
     }
 
@@ -55,10 +58,10 @@ final class ImportacaoController
         $arquivo = $_FILES['extrato'] ?? null;
 
         if (!is_array($arquivo) || ($arquivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            $this->falhar('Escolha um arquivo CSV para enviar.');
+            $this->falhar('Escolha um arquivo para enviar: o CSV do banco ou a fatura em PDF.');
         }
         if (($arquivo['size'] ?? 0) <= 0 || $arquivo['size'] > self::TAMANHO_MAXIMO) {
-            $this->falhar('O arquivo está vazio ou passa de 1 MB.');
+            $this->falhar('O arquivo está vazio ou passa de 5 MB.');
         }
         if (!is_uploaded_file($arquivo['tmp_name'])) {
             $this->falhar('Envio inválido. Tente novamente.');
@@ -70,12 +73,29 @@ final class ImportacaoController
             $this->falhar('Não consegui ler o arquivo enviado.');
         }
 
-        // Um CSV é texto. Byte nulo denuncia binário disfarçado de .csv.
-        if (str_contains($conteudo, "\0")) {
-            $this->falhar('Isso não parece um arquivo CSV — envie o extrato em texto, não um PDF ou planilha.');
-        }
+        // O tipo vem do conteúdo, não da extensão: um .csv pode ser PDF e
+        // vice-versa, e quem decide o que fazer com os bytes é o que eles são.
+        $ehPdf = str_starts_with($conteudo, '%PDF-');
+        $conferencia = null;
 
-        $lido = ExtratoCsv::ler($conteudo);
+        if ($ehPdf) {
+            $lido = ExtratoPdf::ler($conteudo);
+
+            if ($lido['linhas'] !== [] && $lido['total'] !== null) {
+                $conferencia = sprintf(
+                    'Conferido: somei R$ %s e a fatura diz R$ %s.',
+                    number_format($lido['somado'], 2, ',', '.'),
+                    number_format($lido['total'], 2, ',', '.')
+                );
+            }
+        } else {
+            // Byte nulo em arquivo que não é PDF: binário disfarçado de texto.
+            if (str_contains($conteudo, "\0")) {
+                $this->falhar('Isso não parece um CSV nem um PDF de fatura. Envie o extrato em um desses dois formatos.');
+            }
+
+            $lido = ExtratoCsv::ler($conteudo);
+        }
 
         if ($lido['linhas'] === []) {
             Flash::erros($lido['problemas'] !== [] ? $lido['problemas'] : ['Não encontrei nenhum lançamento no arquivo.']);
@@ -90,6 +110,8 @@ final class ImportacaoController
             'categorias' => $this->categorias->doUsuario($userId, 'variavel'),
             'linhas' => $this->importacao->analisar($userId, $lido['linhas']),
             'problemas' => $lido['problemas'],
+            'conferencia' => $conferencia,
+            'vindoDePdf' => $ehPdf,
         ]);
     }
 
