@@ -1,171 +1,230 @@
 <?php
-$title = 'Dashboard';
+$title = 'Este mês | Meus Gastos';
 require __DIR__ . '/partials/header.php';
 
+use App\Core\Grafico;
+use App\Core\Paleta;
+
 /**
- * Variáveis esperadas pelo controller:
- *
- * @var string $userName
+ * @var string $mes
+ * @var bool $mesFechado
+ * @var array<int, array<string, mixed>> $gastos
+ * @var float $rendaAtual
+ * @var array<int, array<string, mixed>> $categoriasVariaveis
+ * @var array<int, array{nome: string, cor: string, total: float}> $porCategoria
+ * @var array<int, array{mes: string, renda: float, gastos: float}> $evolucao
  * @var string $csrf
- * @var float|int $rendaAtual
- * @var array<int, array{id: int|string, nome: string}> $categoriasVariaveis
- * @var array<int, array{
- *     descricao: string,
- *     data: string|\DateTimeInterface,
- *     categoria: string,
- *     valor: float|int
- * }> $gastos
  */
 
-$userName = $userName ?? '';
-$csrf = $csrf ?? '';
+$e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$moeda = static fn (float $v): string => 'R$ ' . number_format($v, 2, ',', '.');
+
+$mes = $mes ?? date('Y-m');
+$mesFechado = $mesFechado ?? false;
+$gastos = $gastos ?? [];
 $rendaAtual = (float) ($rendaAtual ?? 0);
 $categoriasVariaveis = $categoriasVariaveis ?? [];
-$gastos = $gastos ?? [];
-$mesAtual = new DateTimeImmutable('now');
+$porCategoria = $porCategoria ?? [];
+$evolucao = $evolucao ?? [];
+$csrf = $csrf ?? '';
 
-$formatarMoeda = static function (float|int $valor): string {
-    return 'R$ ' . number_format((float) $valor, 2, ',', '.');
-};
+// Os dois baldes vêm do TIPO da categoria no banco, não de um nome cravado no
+// código: é isso que faz uma categoria nova cair no lugar certo.
+$fixos = array_values(array_filter($gastos, static fn (array $g): bool => ($g['categoria_tipo'] ?? '') === 'fixo'));
+$variaveis = array_values(array_filter($gastos, static fn (array $g): bool => ($g['categoria_tipo'] ?? '') !== 'fixo'));
 
-$escapar = static function (mixed $valor): string {
-    return htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
-};
+$totalFixos = array_sum(array_map(static fn (array $g): float => (float) $g['valor'], $fixos));
+$totalVariaveis = array_sum(array_map(static fn (array $g): float => (float) $g['valor'], $variaveis));
+$totalGasto = $totalFixos + $totalVariaveis;
+$saldo = $rendaAtual - $totalGasto;
 
-$formatarData = static function (mixed $data): string {
-    if ($data instanceof DateTimeInterface) {
-        return $data->format('d/m/Y');
-    }
+[$ano, $numeroDoMes] = array_pad(explode('-', $mes), 2, '01');
+$nomesDosMeses = [1 => 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+                  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+$mesPorExtenso = ($nomesDosMeses[(int) $numeroDoMes] ?? $mes) . ' de ' . $ano;
 
-    return (string) $data;
-};
-
-$nomesDosMeses = [
-    1 => 'janeiro',
-    2 => 'fevereiro',
-    3 => 'março',
-    4 => 'abril',
-    5 => 'maio',
-    6 => 'junho',
-    7 => 'julho',
-    8 => 'agosto',
-    9 => 'setembro',
-    10 => 'outubro',
-    11 => 'novembro',
-    12 => 'dezembro',
-];
-
-// Texto singular usado na mensagem de lista vazia ("Nenhum gasto fixo neste mês.")
-$semGasto = [
-    'Fixos' => 'fixo',
-    'Variáveis' => 'variável',
-];
-
-$gastosPorCategoria = [
-    'Fixos' => [],
-    'Variáveis' => [],
-];
-
-foreach ($gastos as $gasto) {
-    $categoria = mb_strtolower(trim((string) ($gasto['categoria'] ?? '')));
-    $categoria = $categoria === 'fixos' ? 'Fixos' : 'Variáveis';
-    $gastosPorCategoria[$categoria][] = $gasto;
-}
-
-$totalGastos = array_sum(
-    array_map(
-        static fn (array $gasto): float => (float) ($gasto['valor'] ?? 0),
-        $gastos
-    )
-);
-$saldoMes = $rendaAtual - $totalGastos;
-?>
-    <main class="container">
-        <header class="cabecalho">
-            <h1>Dashboard financeiro</h1>
-            <p class="subtitulo">
-                Gastos de <?= $escapar($nomesDosMeses[(int) $mesAtual->format('n')]) ?>
-                de <?= $escapar($mesAtual->format('Y')) ?>
-            </p>
+/** Tabela de gastos, reaproveitada para fixos e variáveis. */
+$tabela = static function (string $titulo, array $linhas, float $total, bool $editavel)
+    use ($e, $moeda, $csrf, $categoriasVariaveis, $mesFechado): void { ?>
+    <article class="tabela-card">
+        <header class="tabela-cabecalho">
+            <h2><?= $e($titulo) ?></h2>
+            <span class="tabela-total"><?= $e($moeda($total)) ?></span>
         </header>
+        <div class="tabela-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Categoria</th>
+                        <th scope="col">Descrição</th>
+                        <th scope="col">Data</th>
+                        <th scope="col">Valor</th>
+                        <?php if ($editavel && !$mesFechado): ?><th scope="col">Ações</th><?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if ($linhas === []): ?>
+                        <tr><td class="vazio" colspan="<?= $editavel && !$mesFechado ? 5 : 4 ?>">Nada lançado neste mês.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($linhas as $linha): ?>
+                            <tr>
+                                <td>
+                                    <span class="bolinha" style="background: <?= Paleta::corCss((string) ($linha['categoria_cor'] ?? '')) ?>"></span>
+                                    <?= $e($linha['categoria']) ?>
+                                </td>
+                                <td><?= $e($linha['descricao']) ?></td>
+                                <td><?= $e(date('d/m/Y', strtotime((string) $linha['data']))) ?></td>
+                                <td class="valor"><?= $e($moeda((float) $linha['valor'])) ?></td>
+                                <?php if ($editavel && !$mesFechado): ?>
+                                    <td class="acoes">
+                                        <details>
+                                            <summary>Editar</summary>
+                                            <form method="post" action="/gastos/<?= $e($linha['id']) ?>/editar" class="form-linha">
+                                                <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                                <label>Categoria
+                                                    <select name="categoria_id" required>
+                                                        <?php foreach ($categoriasVariaveis as $categoria): ?>
+                                                            <option value="<?= $e($categoria['id']) ?>" <?= (int) $categoria['id'] === (int) ($linha['categoria_id'] ?? 0) ? 'selected' : '' ?>>
+                                                                <?= $e($categoria['nome']) ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </label>
+                                                <label>Descrição
+                                                    <input name="descricao" required maxlength="150" value="<?= $e($linha['descricao']) ?>">
+                                                </label>
+                                                <label>Valor
+                                                    <input name="valor" required value="<?= $e(number_format((float) $linha['valor'], 2, ',', '')) ?>">
+                                                </label>
+                                                <label>Data
+                                                    <input type="date" name="data" required value="<?= $e($linha['data']) ?>">
+                                                </label>
+                                                <button type="submit">Salvar</button>
+                                            </form>
+                                        </details>
+                                        <form method="post" action="/gastos/<?= $e($linha['id']) ?>/excluir">
+                                            <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                            <button type="submit" class="perigo" onclick="return confirm('Excluir este gasto?')">Excluir</button>
+                                        </form>
+                                    </td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </article>
+<?php };
+?>
+<main class="container">
+    <h1><?= $e($mesPorExtenso) ?></h1>
 
-        <section class="saldo-card" aria-label="Saldo atual">
-            <p>Saldo do mês</p>
-            <strong><?= $escapar($formatarMoeda($saldoMes)) ?></strong>
-            <small>Renda atual: <?= $escapar($formatarMoeda($rendaAtual)) ?></small>
-        </section>
+    <?php if ($mesFechado): ?>
+        <p class="aviso">Este mês já foi fechado no histórico e não aceita mais alterações.</p>
+    <?php endif; ?>
 
+    <?php $semNada = $rendaAtual <= 0 && $totalGasto <= 0; ?>
+    <section class="saldo-card <?= $saldo < 0 ? 'negativo' : '' ?><?= $semNada ? ' vazio-convite' : '' ?>">
+        <?php if ($semNada): ?>
+            <span>Comece por aqui</span>
+            <strong class="convite">Registre a sua renda do mês</strong>
+            <small>
+                Depois cadastre as <a href="/despesas-fixas">despesas fixas</a> — aluguel, contas,
+                assinaturas — e elas passam a ser lançadas sozinhas todo mês.
+                <a href="/renda">Registrar renda</a>
+            </small>
+        <?php else: ?>
+        <span><?= $saldo < 0 ? 'Faltou este mês' : 'Sobrou este mês' ?></span>
+        <strong><span class="cifra">R$</span><?= $e(number_format(abs($saldo), 2, ',', '.')) ?></strong>
+        <small>
+            Renda <?= $e($moeda($rendaAtual)) ?>
+            − gastos <?= $e($moeda($totalGasto)) ?>
+            (<?= $e($moeda($totalFixos)) ?> fixos + <?= $e($moeda($totalVariaveis)) ?> variáveis)
+        </small>
+        <?php endif; ?>
+    </section>
+
+    <section class="graficos">
+        <article class="grafico-card">
+            <h2>Gasto por categoria</h2>
+            <p class="grafico-legenda">Onde o dinheiro foi neste mês, da maior fatia para a menor.</p>
+            <div class="grafico-rolagem"><?= Grafico::porCategoria($porCategoria) ?></div>
+        </article>
+
+        <?php
+        $temEvolucao = false;
+        foreach ($evolucao as $ponto) {
+            if ($ponto['renda'] > 0 || $ponto['gastos'] > 0) {
+                $temEvolucao = true;
+                break;
+            }
+        }
+        ?>
+        <article class="grafico-card">
+            <h2>Renda e gastos por mês</h2>
+            <?php if ($temEvolucao): ?>
+                <p class="grafico-legenda">
+                    <span class="chave"><span class="bolinha" style="background: <?= Paleta::corCss('#257de0') ?>"></span> Renda</span>
+                    <span class="chave"><span class="bolinha" style="background: <?= Paleta::corCss('#f47230') ?>"></span> Gastos</span>
+                </p>
+            <?php endif; ?>
+            <div class="grafico-rolagem"><?= Grafico::evolucao($evolucao) ?></div>
+
+            <?php if ($temEvolucao): ?>
+            <details class="tabela-do-grafico">
+                <summary>Ver os números</summary>
+                <table>
+                    <thead><tr><th scope="col">Mês</th><th scope="col">Renda</th><th scope="col">Gastos</th><th scope="col">Saldo</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($evolucao as $ponto): ?>
+                            <tr>
+                                <?php [$a, $m] = array_pad(explode('-', $ponto['mes']), 2, '01'); ?>
+                                <td><?= $e(($nomesDosMeses[(int) $m] ?? $ponto['mes']) . '/' . $a) ?></td>
+                                <td><?= $e($moeda($ponto['renda'])) ?></td>
+                                <td><?= $e($moeda($ponto['gastos'])) ?></td>
+                                <td><?= $e($moeda($ponto['renda'] - $ponto['gastos'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </details>
+            <?php endif; ?>
+        </article>
+    </section>
+
+    <?php if (!$mesFechado): ?>
         <form method="post" action="/gastos" class="form-card">
-            <input type="hidden" name="_csrf" value="<?= $escapar($csrf) ?>">
-            <label>Descrição
-                <input name="descricao" required maxlength="255" placeholder="Ex.: Mercado">
-            </label>
+            <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
             <label>Categoria
                 <select name="categoria_id" required>
+                    <?php if ($categoriasVariaveis === []): ?>
+                        <option value="">Crie uma categoria primeiro</option>
+                    <?php endif; ?>
                     <?php foreach ($categoriasVariaveis as $categoria): ?>
-                        <option value="<?= $escapar($categoria['id']) ?>"><?= $escapar($categoria['nome']) ?></option>
+                        <option value="<?= $e($categoria['id']) ?>"><?= $e($categoria['nome']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </label>
+            <label>Descrição
+                <input name="descricao" required maxlength="150" placeholder="Ex.: Mercado da semana">
+            </label>
             <label>Valor
-                <input name="valor" inputmode="decimal" required placeholder="0,00">
+                <input name="valor" required placeholder="0,00" inputmode="decimal">
             </label>
             <label>Data
-                <input type="date" name="data" value="<?= $escapar(date('Y-m-d')) ?>" required>
+                <input type="date" name="data" required value="<?= $e(date('Y-m-d')) ?>">
             </label>
-            <button type="submit">Adicionar gasto variável</button>
+            <button type="submit">Adicionar gasto</button>
         </form>
+        <?php if ($categoriasVariaveis === []): ?>
+            <p class="aviso">Você não tem nenhuma categoria de gasto variável ativa. <a href="/categorias">Crie uma</a> para começar a lançar.</p>
+        <?php endif; ?>
+    <?php endif; ?>
 
-        <section class="tabelas" aria-label="Gastos do mês atual">
-            <?php foreach ($gastosPorCategoria as $categoria => $itens): ?>
-                <?php
-                $totalCategoria = array_sum(
-                    array_map(
-                        static fn (array $gasto): float => (float) ($gasto['valor'] ?? 0),
-                        $itens
-                    )
-                );
-                ?>
-                <article class="tabela-card">
-                    <header class="tabela-cabecalho">
-                        <h2><?= $escapar($categoria) ?></h2>
-                        <span class="tabela-total">
-                            Total: <?= $escapar($formatarMoeda($totalCategoria)) ?>
-                        </span>
-                    </header>
-
-                    <div class="tabela-wrapper">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Descrição</th>
-                                    <th scope="col">Data</th>
-                                    <th scope="col">Valor</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if ($itens === []): ?>
-                                    <tr>
-                                        <td class="vazio" colspan="3">
-                                            Nenhum gasto <?= $escapar($semGasto[$categoria]) ?> neste mês.
-                                        </td>
-                                    </tr>
-                                <?php else: ?>
-                                    <?php foreach ($itens as $gasto): ?>
-                                        <tr>
-                                            <td><?= $escapar($gasto['descricao'] ?? '') ?></td>
-                                            <td><?= $escapar($formatarData($gasto['data'] ?? '')) ?></td>
-                                            <td class="valor">
-                                                <?= $escapar($formatarMoeda($gasto['valor'] ?? 0)) ?>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </article>
-            <?php endforeach; ?>
-        </section>
-    </main>
+    <section class="tabelas-lista" aria-label="Gastos do mês">
+        <?php $tabela('Gastos fixos', $fixos, $totalFixos, false); ?>
+        <?php $tabela('Gastos variáveis', $variaveis, $totalVariaveis, true); ?>
+    </section>
+</main>
 <?php require __DIR__ . '/partials/footer.php'; ?>

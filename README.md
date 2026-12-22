@@ -20,7 +20,9 @@ Aplicação web para controle financeiro pessoal: cada usuário cria sua própri
 - **Multiusuário**: cada pessoa cria sua própria conta (nome, e-mail e senha) e só enxerga os próprios lançamentos — todas as tabelas são isoladas por `usuario_id`.
 - **Autenticação segura**: login por e-mail (único no banco), senha com `password_hash`/`password_verify`, proteção CSRF em todos os formulários e **bloqueio automático de 15 minutos após 5 tentativas erradas** de login.
 - **Foto de perfil**: upload de avatar (JPG, PNG ou WEBP, até 2 MB) direto pela barra lateral.
-- **Dashboard mensal**: saldo do mês, renda vigente, lançamentos fixos e variáveis lado a lado.
+- **Categorias próprias**: cada conta tem suas categorias, com nome e cor, divididas em despesa fixa, gasto variável e receita. Uma conta nova já nasce com um conjunto utilizável (Moradia, Mercado, Transporte, Saúde, Lazer…). Categoria com lançamentos não pode ser excluída — só arquivada, para não reescrever o histórico.
+- **Gráficos**: gasto por categoria no mês, em barras ordenadas da maior para a menor, e renda x gastos dos últimos seis meses, em colunas agrupadas. São SVG gerados no servidor: sem CDN, sem JavaScript e funcionam offline.
+- **Dashboard mensal**: saldo do mês, renda vigente, lançamentos fixos e variáveis, agrupados pelo tipo da categoria.
 - **Gastos variáveis**: lançamento rápido por descrição, categoria, valor e data.
 - **Despesas fixas recorrentes**: cadastro com dia de vencimento; todo mês a aplicação gera automaticamente o lançamento correspondente (sem duplicar). Editar ou excluir uma despesa fixa também atualiza/remove o lançamento já gerado no mês corrente — meses passados, já fechados no histórico, não são alterados.
 - **Renda**: controle da renda vigente, usada no cálculo do saldo e no fechamento mensal.
@@ -48,22 +50,184 @@ app/
 └── Views/           Templates HTML (PHP puro)
     └── partials/    header, footer e sidebar reutilizados entre as telas
 
-css/                 Estilos públicos
-public/              Front controller (index.php) e script de migração
+public/              ÚNICA pasta exposta na web (document root)
+├── index.php        Front controller
+├── migrate.php      Script de migração (protegido por token)
+├── css/             Estilos
+├── fonts/           IBM Plex Sans e Mono (hospedadas aqui, sem CDN)
+└── uploads/avatars/ Fotos de perfil enviadas pelos usuários
 docs/screenshots/    Imagens usadas neste README
 ```
 
-`public/index.php` é o front controller — concentra as rotas e monta as dependências (repositórios, serviços e controllers). O `index.php` da raiz apenas delega para `public/index.php`, mantendo compatibilidade com hospedagens que apontam o document root para a raiz do projeto.
+`public/index.php` é o front controller — concentra as rotas e monta as dependências (repositórios, serviços e controllers).
+
+> **O document root do servidor precisa apontar para `public/`, nunca para a raiz do projeto.**
+> Fora de `public/` ficam o `.env`, o `.git/`, o código em `app/` e as migrações SQL. Se o servidor
+> for apontado para a raiz, todo esse conteúdo passa a ser baixável pelo navegador — inclusive as
+> credenciais do banco. O `.htaccess` da raiz nega todo acesso como rede de proteção, mas o servidor
+> embutido do PHP (`php -S`) ignora `.htaccess`: com ele, use sempre `-t public`.
+
+## Desenvolvimento
+
+O **runtime não tem dependência nenhuma**: o autoloader é próprio e a aplicação
+sobe no XAMPP sem `composer install`. O Composer existe só para as ferramentas
+de desenvolvimento.
+
+```bash
+composer install     # só para rodar testes e análise estática
+composer test        # PHPUnit
+composer stan        # PHPStan, nível 7
+composer check       # os dois
+```
+
+Os testes se dividem em dois grupos:
+
+- `tests/Unit` — lógica pura, roda em qualquer lugar: o parser de dinheiro, o
+  roteador, a paleta e a geração dos SVG.
+- `tests/Integration` — precisa do MySQL. Usa um banco **separado**,
+  `<DB_NAME>_test`, recriado do zero a partir das migrações a cada execução;
+  nunca toca o banco da aplicação. Sem MySQL no ambiente, cada teste se marca
+  como *skipped* em vez de falhar.
+
+## Interface
+
+Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
+
+- **Cor pertence ao dado.** A interface é monocromática de propósito: botão, link e
+  navegação são tinta sobre papel. As oito cores da paleta só aparecem nos gráficos e
+  nas bolinhas de categoria, onde significam alguma coisa. É o que faz as categorias
+  saltarem — nada em volta disputa com elas.
+- **Todo valor em dinheiro usa a mesma régua:** IBM Plex Mono, `tabular-nums`,
+  alinhado à direita. É isso que faz a vírgula decimal cair na mesma coluna numa
+  lista de lançamentos. Vale também para os rótulos dentro dos SVG.
+- **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
+  clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
+
+As fontes ficam em `public/fonts/` e são servidas pelo próprio app: ele roda offline
+no XAMPP e não deveria depender de CDN para ter a própria cara.
+
+### Barra lateral
+
+Trilho estreito só de ícones (4,75rem), com a foto no topo. Abre de dois jeitos,
+e eles **não** são a mesma coisa:
+
+| | Como | O que faz com o espaço | Fica guardado? |
+|---|---|---|---|
+| **Espiar** | mouse parado em cima, 320 ms | o painel abre **por cima** do conteúdo | não |
+| **Fixar** | clique no `»` | a moldura cresce, o conteúdo **cede lugar** | sim |
+
+Por isso a barra é duas coisas: `.sidebar` é a moldura, que só reserva espaço na
+página, e `.trilho` é o painel, que desenha. Se espiar empurrasse o conteúdo,
+cada passada de mouse refluiria gráficos e tabelas embaixo do cursor.
+
+Fechar demora um pouco mais que abrir (240 ms contra 320): atravessar o menu a
+caminho de outra coisa não deve abrir nada, mas sair por um instante — passar
+pela borda, mirar um item — não deve fechar. Quem está fixado ignora o espiar.
+
+A foto acompanha: 2,75rem no trilho, 4,5rem com o menu aberto, sempre centrada.
+
+Os ícones são SVG inline, escritos à mão, no mesmo gabarito (24×24, traço 1.6).
+Não há CDN nem fonte de ícones de propósito: o app roda offline no XAMPP e não
+tem etapa de build. Inline eles herdam `currentColor` e seguem o tema sozinhos.
+
+`:focus-within` abre o painel também, senão quem anda de Tab nunca veria os
+rótulos. E eles não usam `display: none` quando o menu está fechado — vão para
+fora da tela com `clip-path`, então continuam existindo para o leitor de tela.
+
+Em telas estreitas o trilho vira barra horizontal: o painel volta ao fluxo, o `»`
+some e não há o que espiar, porque tudo já está à vista.
+
+Os itens são agrupados em três camadas por função — o que se consulta, o que se
+configura e a conta — separadas só por espaço e um fio.
+
+### Modo escuro
+
+Segue o sistema operacional por padrão, com um botão na barra lateral que
+sobrepõe a escolha e persiste em `localStorage`. O tema é aplicado por um script
+no `<head>`, antes da pintura, senão a página pisca no tema errado ao abrir.
+
+Não é o claro invertido: os oito matizes foram **re-escalonados** para a superfície
+escura e revalidados contra ela (banda de luminosidade, piso de croma, separação
+para daltonismo e contraste ≥ 3:1), e os textos foram medidos (≥ 4,5:1; rótulos ≥ 3:1).
+`Paleta::CATEGORICAS_ESCURAS` guarda o passo escuro de cada matiz claro.
+
+Os SVG são montados no servidor, que não sabe o tema de quem está olhando. Por isso
+`Paleta::corCss()` devolve `var(--c-azul, #257de0)` em vez de hex cravado, e quem
+troca o tom é a folha de estilo. Esse valor **sempre** sai das constantes da classe,
+nunca da string recebida — ele entra num atributo `style`, e ali não se injeta
+entrada de usuário.
+
+> Os tokens escuros aparecem **duas vezes** no CSS de propósito — uma sob
+> `prefers-color-scheme`, outra sob `[data-theme="dark"]`, porque CSS puro não tem como
+> reaproveitar o bloco. Mexeu num, mexa no outro; um teste do `PaletaTest` cobre a
+> parte PHP, e os dois blocos têm de manter a mesma lista de tokens.
+
+## Perfil
+
+`/perfil` reúne os dados da conta. A barra lateral leva até lá pelo avatar e pelo
+menu; antes, o avatar era um formulário de upload solto e **a foto era a única
+coisa da conta que dava para mudar**.
+
+O que exige a senha atual, e por quê:
+
+| Ação | Pede a senha? |
+|---|---|
+| Trocar o nome | não — é cosmético |
+| Trocar a foto / remover | não |
+| **Trocar o e-mail** | **sim** — é a credencial de entrada |
+| **Trocar a senha** | **sim** |
+| **Excluir a conta** | **sim**, mais a palavra `EXCLUIR` digitada |
+
+O e-mail pede senha porque é com ele que se entra: sem essa barreira, quem
+pegasse uma sessão aberta trocaria o login e trancaria o dono para fora. Depois de
+uma troca de senha bem-sucedida o identificador de sessão é regerado
+(`session_regenerate_id(true)`), então um identificador antigo deixa de valer,
+e o bloqueio por tentativas é zerado — quem provou a senha atual não deve seguir
+preso a um bloqueio velho.
+
+As regras vivem em `ProfileService`, que não toca sessão nem cabeçalho e devolve
+só a lista de erros. É o que permite testá-las sem servidor nem banco.
+
+### Excluir a conta
+
+Dois freios, porque travam erros diferentes: a **senha** prova que é o dono e não
+alguém numa sessão esquecida aberta; a **palavra digitada** prova que é
+intencional — senha se digita no automático, `EXCLUIR` não. Antes de perguntar, a
+tela mostra em números o que vai embora ("Some com 4 lançamentos, 1 despesa
+fixa…"), porque "tudo será apagado" é abstrato e `4 lançamentos` não é.
+
+> **A ordem da exclusão é obrigatória, não estilo.**
+> `usuarios` cascateia para as cinco tabelas filhas, mas `lancamentos.categoria_id`
+> e `despesas_fixas.categoria_id` apontam para `categorias` com `RESTRICT`. Um
+> `DELETE FROM usuarios` direto morre com o **erro 1451**: a cascata tenta apagar
+> as categorias enquanto ainda há linhas apontando para elas. Por isso
+> `PdoUserRepository::excluirConta()` apaga as filhas à mão primeiro, e só depois
+> as categorias e a conta — tudo numa transação, porque meia exclusão deixaria um
+> login abrindo um app vazio.
+
+`tests/Integration/ExclusaoDeContaTest.php` trava esse comportamento contra o
+MySQL de verdade, inclusive o `DELETE` ingênuo falhando e o rollback no meio do
+caminho. Um dublê em memória nunca pegaria um erro de ordem de chave estrangeira.
+
+O arquivo da foto só é apagado **depois** do commit: se a transação voltasse
+atrás, a conta continuaria de pé apontando para uma foto que não existe mais. O
+pior caso na ordem escolhida é um arquivo órfão — chato, não destrutivo.
 
 ## Modelo de dados
 
 Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `historico_mensal`) possuem `usuario_id` com chave estrangeira para `usuarios`, garantindo isolamento total entre contas. A tabela `usuarios` guarda `nome`, `email` (único), `senha` (hash), `foto`, `tentativas_login` e `bloqueado_ate` (controle de bloqueio por tentativas).
+
+`categorias` também pertence a um usuário, com `UNIQUE (usuario_id, nome, tipo)`, e `lancamentos.despesa_fixa_id` liga cada lançamento gerado à despesa fixa que o originou, com `UNIQUE (despesa_fixa_id, data_competencia)` impedindo duplicata no mesmo mês.
+
+> **Para apagar uma conta, apague na ordem.** `categorias` cascateia de `usuarios`, mas `lancamentos.categoria_id` é `RESTRICT` — de propósito, para que excluir uma categoria nunca apague histórico. O efeito colateral é que um `DELETE FROM usuarios` direto falha enquanto houver lançamentos: remova antes `lancamentos`, `despesas_fixas`, `rendas` e `historico_mensal` do usuário. É o que `PdoUserRepository::excluirConta()` faz, numa transação — ver a seção "Excluir a conta".
 
 ## Como rodar localmente
 
 1. Copie `.env.example` para `.env` e configure:
 
    ```text
+   APP_ENV=local
+
    DB_DRIVER=mysql
    DB_HOST=127.0.0.1
    DB_PORT=3306
@@ -71,31 +235,51 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
    DB_USER=root
    DB_PASSWORD=
 
-   MIGRATION_TOKEN=um-token-longo-e-aleatorio
+   MIGRATION_TOKEN=
    ADMIN_LOGIN=Admin
-   ADMIN_PASSWORD=Admin123
-   ADMIN_EMAIL=admin@example.test
+   ADMIN_EMAIL=
+   ADMIN_PASSWORD=
    ```
 
    O `.env` é ignorado pelo Git e nunca deve ser versionado.
 
-2. Suba um servidor PHP apontando para a raiz do projeto:
+   `MIGRATION_TOKEN` é obrigatório e precisa ter **pelo menos 32 caracteres** — sem isso a migração
+   se recusa a rodar. Gere o seu:
 
    ```bash
-   php -S 127.0.0.1:8000 -t .
+   php -r "echo bin2hex(random_bytes(32));"
    ```
 
-3. Rode a migração uma única vez, usando o mesmo token definido em `MIGRATION_TOKEN`:
+   `ADMIN_PASSWORD` é opcional: deixe em branco para não criar nenhum usuário pela migração e se
+   cadastrar pela própria tela `/registrar` — é o caminho recomendado. Se preencher, use uma senha
+   forte; a conta é criada apenas na primeira vez e migrações seguintes nunca sobrescrevem a senha
+   de um usuário existente.
+
+2. Crie o banco de dados (uma vez):
+
+   ```sql
+   CREATE DATABASE meus_gastos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+
+3. Suba um servidor PHP apontando para `public/`:
+
+   ```bash
+   php -S 127.0.0.1:8000 -t public
+   ```
+
+4. Rode a migração uma única vez, usando o mesmo token definido em `MIGRATION_TOKEN`:
 
    ```text
-   http://127.0.0.1:8000/migrate.php?token=um-token-longo-e-aleatorio
+   http://127.0.0.1:8000/migrate.php?token=SEU_TOKEN
    ```
 
-   Isso cria as tabelas, popula as categorias padrão e cria o usuário administrador inicial definido no `.env`. Depois de rodar, remova ou bloqueie o acesso público ao `migrate.php`.
+   Isso cria as tabelas e popula as categorias padrão. Depois de rodar, remova `public/migrate.php`
+   do servidor ou bloqueie o acesso a ele.
 
-4. Crie a pasta `uploads/avatars/` na raiz (com permissão de escrita) — é onde as fotos de perfil são salvas.
+5. Acesse `http://127.0.0.1:8000/login` e clique em **Criar conta** para se cadastrar.
 
-5. Acesse `http://127.0.0.1:8000/login` e entre com o usuário administrador, ou clique em **Criar conta** para se cadastrar.
+   A pasta `public/uploads/avatars/` já vem no repositório e é onde as fotos de perfil são salvas —
+   ela só precisa de permissão de escrita para o usuário do servidor web.
 
 ## Rotas
 
@@ -104,14 +288,28 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
 | GET/POST | `/login` | Autenticação |
 | GET | `/logout` | Encerra a sessão |
 | GET/POST | `/registrar` | Cadastro de novo usuário |
-| POST | `/perfil/foto` | Upload da foto de perfil |
+| GET | `/perfil` | Dados da conta: foto, nome, e-mail e senha |
+| POST | `/perfil/nome` | Troca o nome |
+| POST | `/perfil/email` | Troca o e-mail (exige a senha atual) |
+| POST | `/perfil/senha` | Troca a senha (exige a senha atual) |
+| POST | `/perfil/foto` | Envia a foto de perfil |
+| POST | `/perfil/foto/remover` | Remove a foto de perfil |
+| POST | `/perfil/excluir` | Exclui a conta e tudo que é dela |
 | GET | `/dashboard` | Painel principal do mês corrente |
 | POST | `/gastos` | Lança um gasto variável |
+| POST | `/gastos/{id}/editar` | Edita um gasto variável |
+| POST | `/gastos/{id}/excluir` | Remove um gasto variável |
 | GET/POST | `/despesas-fixas` | Lista e cadastra despesas fixas |
 | POST | `/despesas-fixas/{id}/editar` | Edita uma despesa fixa |
 | POST | `/despesas-fixas/{id}/excluir` | Remove uma despesa fixa |
-| GET/POST | `/renda` | Define a renda vigente |
+| GET/POST | `/renda` | Lista e registra rendas, com data de vigência |
+| POST | `/renda/{id}/editar` | Edita uma renda |
+| POST | `/renda/{id}/excluir` | Remove uma renda |
 | GET | `/historico` | Histórico de meses fechados |
+| GET/POST | `/categorias` | Lista e cria categorias |
+| POST | `/categorias/{id}/editar` | Edita nome e cor (o tipo não muda) |
+| POST | `/categorias/{id}/arquivar` | Arquiva ou reativa uma categoria |
+| POST | `/categorias/{id}/excluir` | Exclui uma categoria sem uso |
 
 ## Segurança
 
@@ -121,3 +319,8 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
 - Todas as consultas usam **prepared statements** via PDO
 - Views escapam HTML (`htmlspecialchars`) para evitar XSS
 - Cada usuário só acessa seus próprios dados, reforçado em toda consulta por `usuario_id`
+- **Apenas `public/` fica exposta na web** — `.env`, `.git/`, `app/` e as migrações SQL ficam fora do alcance do navegador
+- Cookie de sessão com `HttpOnly`, `SameSite=Lax`, `Secure` em HTTPS e `use_strict_mode` (protege contra fixação de sessão)
+- Redirecionamentos de "voltar" usam apenas o caminho do `Referer`, nunca a URL completa — não há como forjar um redirect para fora do site
+- Upload de avatar validado por MIME **e** por decodificação real da imagem; a pasta de uploads não executa PHP
+- `/migrate.php` exige um token de 32+ caracteres e nunca sobrescreve a senha de um usuário existente

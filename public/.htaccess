@@ -1,0 +1,13 @@
+# Front controller: tudo que não for arquivo ou diretório real vai para index.php.
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]
+
+# Nenhum arquivo oculto (.env, .git, .htaccess...) deve ser servido.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Sem listagem de diretório.
+Options -Indexes

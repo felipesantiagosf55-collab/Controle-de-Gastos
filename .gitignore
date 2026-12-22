@@ -1,4 +1,7 @@
 .env
 database.sqlite
-uploads/avatars/*
-!uploads/avatars/.gitkeep
+public/uploads/avatars/*
+!public/uploads/avatars/.gitkeep
+# Dev
+/vendor/
+/.phpunit.cache/

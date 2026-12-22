@@ -1,48 +1,124 @@
 <?php
 declare(strict_types=1);
+
 require dirname(__DIR__) . '/app/Core/Autoload.php';
-session_start(['cookie_httponly'=>true, 'cookie_samesite'=>'Lax']);
-use App\Core\Database; 
-use App\Core\Request; 
-use App\Core\Router;
-use App\Controllers\AuthController; 
-use App\Controllers\DashboardController; 
-use App\Controllers\GastoController; 
-use App\Controllers\FinanceController; 
-use App\Controllers\RegisterController; 
+
+use App\Controllers\AuthController;
+use App\Controllers\CategoryController;
+use App\Controllers\DashboardController;
+use App\Controllers\FinanceController;
+use App\Controllers\GastoController;
 use App\Controllers\ProfileController;
-use App\Repositories\PdoUserRepository; 
-use App\Repositories\PdoTransactionRepository;
-use App\Services\AuthService; 
-use App\Services\DashboardService; 
-use App\Services\FechamentoMensalService; 
+use App\Controllers\RegisterController;
+use App\Core\Database;
+use App\Core\ErrorHandler;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Router;
+use App\Repositories\PdoCategoryRepository;
+use App\Repositories\PdoDespesaFixaRepository;
+use App\Repositories\PdoHistoricoRepository;
+use App\Repositories\PdoLancamentoRepository;
+use App\Repositories\PdoRendaRepository;
+use App\Repositories\PdoUserRepository;
+use App\Seeders\CategoriaSeeder;
+use App\Services\AuthService;
+use App\Services\DashboardService;
+use App\Services\DespesaFixaService;
+use App\Services\FechamentoMensalService;
+use App\Services\ProfileService;
 use App\Services\RegisterService;
-$pdo=Database::connection(); 
-$userRepo=new PdoUserRepository($pdo); 
-$authService=new AuthService($userRepo);
-$auth=new AuthController($authService); 
-$register=new RegisterController(new RegisterService($userRepo),$authService); 
-$profile=new ProfileController($userRepo);
-$transactions=new PdoTransactionRepository($pdo); 
-$closing=new FechamentoMensalService($pdo);
-$dashboard=new DashboardController(new DashboardService($transactions),$closing,$transactions);
-$gasto=new GastoController($transactions,$closing); 
-$finance=new FinanceController($transactions,$closing);
-$router=new Router(); 
-$router->get('/', fn() => App\Core\Response::redirect('/dashboard')); 
-$router->get('/login', [$auth,'show']); 
-$router->post('/login', [$auth,'login']); 
-$router->get('/logout', [$auth,'logout']); 
-$router->get('/registrar', [$register,'show']); 
-$router->post('/registrar', [$register,'store']); 
-$router->post('/perfil/foto',[$profile,'uploadFoto']); 
-$router->get('/dashboard', [$dashboard,'index']); 
-$router->post('/gastos',[$gasto,'store']); 
-$router->get('/despesas-fixas',[$finance,'fixed']); 
-$router->post('/despesas-fixas',[$finance,'saveFixed']); 
-$router->post('/despesas-fixas/{id}/editar',[$finance,'saveFixed']); 
-$router->post('/despesas-fixas/{id}/excluir',[$finance,'deleteFixed']); 
-$router->get('/renda',[$finance,'income']); 
-$router->post('/renda',[$finance,'income']); 
-$router->get('/historico',[$finance,'history']); 
+use App\Services\RelatorioService;
+
+// Primeiro de tudo: nada de stack trace vazando para o navegador.
+ErrorHandler::registrar();
+
+// Em HTTPS o cookie de sessão vai marcado como Secure. Atrás de proxy/load
+// balancer, o encaminhamento aparece em X-Forwarded-Proto.
+$sobHttps = (($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off')
+    || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443
+    || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+
+session_start([
+    'use_strict_mode'  => true,  // recusa ID de sessão não gerado pelo servidor (evita fixação)
+    'use_only_cookies' => true,  // nunca aceita o ID pela URL
+    'cookie_httponly'  => true,  // fora do alcance de JavaScript
+    'cookie_samesite'  => 'Lax', // não acompanha requisições cross-site
+    'cookie_secure'    => $sobHttps,
+]);
+
+// ---------------------------------------------------------------- dependências
+
+$pdo = Database::connection();
+
+// Repositórios: um por tabela, sem regra de negócio dentro.
+$usuarios = new PdoUserRepository($pdo);
+$categorias = new PdoCategoryRepository($pdo);
+$lancamentos = new PdoLancamentoRepository($pdo);
+$despesasFixasRepo = new PdoDespesaFixaRepository($pdo);
+$rendas = new PdoRendaRepository($pdo);
+$historico = new PdoHistoricoRepository($pdo);
+
+// Serviços: aqui moram as regras que cruzam mais de uma tabela.
+$autenticacao = new AuthService($usuarios);
+$fechamento = new FechamentoMensalService($pdo);
+$despesasFixas = new DespesaFixaService($pdo, $despesasFixasRepo, $lancamentos);
+$relatorios = new RelatorioService($lancamentos, $rendas);
+
+// Controllers.
+$auth = new AuthController($autenticacao);
+$registro = new RegisterController(new RegisterService($usuarios, new CategoriaSeeder($pdo)), $autenticacao);
+$perfil = new ProfileController($usuarios, new ProfileService($usuarios), $autenticacao);
+$dashboard = new DashboardController(
+    new DashboardService($lancamentos, $historico),
+    $fechamento,
+    $rendas,
+    $relatorios,
+    $categorias
+);
+$gastos = new GastoController($lancamentos, $historico, $categorias, $fechamento);
+$financas = new FinanceController($despesasFixas, $rendas, $historico, $categorias, $fechamento);
+$categoriasCtrl = new CategoryController($categorias);
+
+$router = new Router();
+
+$router->get('/', static fn () => Response::redirect('/dashboard'));
+
+$router->get('/login', [$auth, 'show']);
+$router->post('/login', [$auth, 'login']);
+$router->get('/logout', [$auth, 'logout']);
+$router->get('/registrar', [$registro, 'show']);
+$router->post('/registrar', [$registro, 'store']);
+
+$router->get('/perfil', [$perfil, 'index']);
+$router->post('/perfil/nome', [$perfil, 'atualizarNome']);
+$router->post('/perfil/email', [$perfil, 'atualizarEmail']);
+$router->post('/perfil/senha', [$perfil, 'trocarSenha']);
+$router->post('/perfil/foto', [$perfil, 'uploadFoto']);
+$router->post('/perfil/foto/remover', [$perfil, 'removerFoto']);
+$router->post('/perfil/excluir', [$perfil, 'excluir']);
+
+$router->get('/dashboard', [$dashboard, 'index']);
+
+$router->post('/gastos', [$gastos, 'store']);
+$router->post('/gastos/{id}/editar', [$gastos, 'update']);
+$router->post('/gastos/{id}/excluir', [$gastos, 'destroy']);
+
+$router->get('/despesas-fixas', [$financas, 'fixed']);
+$router->post('/despesas-fixas', [$financas, 'saveFixed']);
+$router->post('/despesas-fixas/{id}/editar', [$financas, 'saveFixed']);
+$router->post('/despesas-fixas/{id}/excluir', [$financas, 'deleteFixed']);
+
+$router->get('/renda', [$financas, 'income']);
+$router->post('/renda', [$financas, 'storeIncome']);
+$router->post('/renda/{id}/editar', [$financas, 'updateIncome']);
+$router->post('/renda/{id}/excluir', [$financas, 'deleteIncome']);
+
+$router->get('/historico', [$financas, 'history']);
+$router->get('/categorias', [$categoriasCtrl, 'index']);
+$router->post('/categorias', [$categoriasCtrl, 'store']);
+$router->post('/categorias/{id}/editar', [$categoriasCtrl, 'update']);
+$router->post('/categorias/{id}/arquivar', [$categoriasCtrl, 'archive']);
+$router->post('/categorias/{id}/excluir', [$categoriasCtrl, 'destroy']);
+
 $router->dispatch(Request::capture());

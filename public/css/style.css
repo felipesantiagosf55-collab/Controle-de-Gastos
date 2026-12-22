@@ -1,0 +1,1128 @@
+/* ==========================================================================
+   Meus Gastos — folha de estilo
+   --------------------------------------------------------------------------
+   A ideia: isto é um livro-caixa, não um painel de SaaS. O que manda numa
+   página de contas é a COLUNA DE NÚMEROS — alinhada, em fonte de largura fixa,
+   com os totais legíveis de relance. Tudo o mais é aparato e fica quieto.
+
+   Três decisões que explicam o resto:
+
+   1. COR PERTENCE AO DADO. A interface é monocromática de propósito: botão,
+      link e navegação são tinta sobre papel. As oito cores da paleta só
+      aparecem nos gráficos e nas bolinhas de categoria, onde significam
+      alguma coisa. Antes o azul #2563eb estava em tudo e brigava com as
+      cores dos gráficos; agora as categorias saltam porque nada em volta
+      disputa com elas.
+
+   2. UM NÚMERO É O ACONTECIMENTO. O saldo do mês é a única coisa grande da
+      página. Negativo, ele muda de cor — é a exceção que merece cor.
+
+   3. O RAIO DE BORDA CARREGA HIERARQUIA. Zero nas linhas do livro-caixa,
+      pequeno no que se clica, maior no que é objeto. Antes era 0.75rem em
+      tudo, o que achatava a hierarquia inteira.
+   ========================================================================== */
+
+/* --------------------------------------------------------------- tipografia
+   IBM Plex, hospedada aqui mesmo: o app roda offline no XAMPP e não deveria
+   depender de CDN para ter a própria cara. O Mono não é enfeite — é o que
+   alinha a vírgula decimal de uma coluna de valores. */
+
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('/fonts/plex-sans-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('/fonts/plex-sans-400-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2020, U+20A0-20AB, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('/fonts/plex-sans-500.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('/fonts/plex-sans-500-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2020, U+20A0-20AB, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url('/fonts/plex-sans-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Plex Sans'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url('/fonts/plex-sans-600-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2020, U+20A0-20AB, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Plex Mono'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('/fonts/plex-mono-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Plex Mono'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('/fonts/plex-mono-400-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2020, U+20A0-20AB, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Plex Mono'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('/fonts/plex-mono-500.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Plex Mono'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('/fonts/plex-mono-500-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2020, U+20A0-20AB, U+2C60-2C7F, U+A720-A7FF; }
+
+/* ------------------------------------------------------------------ tokens */
+
+:root {
+    color-scheme: light;
+
+    /* Papel levemente quente; tinta escura, nunca preta. */
+    --papel:        #fbfaf8;
+    --carta:        #ffffff;
+    --tinta:        #22252b;
+    --tinta-media:  #595f68;
+    --tinta-fraca:  #8a9099;
+    --regua:        #e6e2da;
+    --regua-forte:  #d6d1c7;
+
+    /* A única cor da interface, e só para o que deu errado. */
+    --negativo:       #b3261e;
+    --negativo-fundo: #fdf3f2;
+    --destrutivo-fundo: #b3261e;
+    --destrutivo-tinta: #ffffff;
+    --destrutivo-hover: #8e1e17;
+    --ok-fundo:       #f2f7f3;
+    --ok-tinta:       #1f5130;
+    --aviso-fundo:    #fdf8ee;
+    --aviso-regua:    #ecdcbd;
+    --aviso-tinta:    #6b4f16;
+
+    --sans: 'Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+    /* Raio por função, não um só para tudo. */
+    --raio-controle: 6px;
+    --raio-painel:   14px;
+
+    --sombra-painel: 0 1px 2px rgba(34, 37, 43, .04), 0 8px 24px -16px rgba(34, 37, 43, .18);
+
+    /* As cores do gráfico vivem aqui porque o SVG é montado no servidor: ele
+       escreve var(--c-azul, #257de0) e quem decide o tom é esta folha. */
+    --c-azul:     #257de0;
+    --c-laranja:  #f47230;
+    --c-agua:     #00b894;
+    --c-amarelo:  #f2a600;
+    --c-rosa:     #ee7fac;
+    --c-verde:    #008a17;
+    --c-violeta:  #6a4ce2;
+    --c-vermelho: #ec4647;
+    --c-neutra:   #6b7280;
+
+    --g-tinta:       #22252b;
+    --g-tinta-fraca: #8a9099;
+    --g-grade:       #eceae4;
+    --g-trilho:      #eceae4;
+}
+
+/* ---------------------------------------------------------------- escuro
+   Não é o claro invertido: cada tom foi escolhido contra a superfície escura
+   e medido (texto >= 4.5:1, rótulo >= 3:1, as oito cores >= 3:1 com separação
+   CVD preservada). O bloco aparece duas vezes de propósito — CSS puro não tem
+   como reaproveitá-lo. O primeiro segue o sistema operacional; o segundo é a
+   escolha explícita de quem clicou no botão, e tem que vencer nos dois
+   sentidos (por isso o :not() no primeiro deixa "claro" ganhar do SO escuro).
+   Mexeu num, mexa no outro. */
+
+@media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+
+    --papel:        #1c1b18;
+    --carta:        #232120;
+    --tinta:        #eceae6;
+    --tinta-media:  #a8a49d;
+    --tinta-fraca:  #7d7a74;
+    --regua:        #332f2b;
+    --regua-forte:  #45413b;
+
+    --negativo:       #f08a84;
+    --negativo-fundo: #2b1f1d;
+    --destrutivo-fundo: #f08a84;
+    --destrutivo-tinta: #2b1f1d;
+    --destrutivo-hover: #f6a9a4;
+    --ok-fundo:       #1c2620;
+    --ok-tinta:       #7fc99a;
+    --aviso-fundo:    #2a2318;
+    --aviso-regua:    #4a3f28;
+    --aviso-tinta:    #e0bc74;
+
+    /* No escuro a sombra não eleva nada — quem separa o cartão do fundo é a
+       própria diferença de tom, então a sombra quase some. */
+    --sombra-painel: 0 1px 2px rgba(0, 0, 0, .35);
+
+    /* Tintas do gráfico. */
+    --g-tinta:       #eceae6;
+    --g-tinta-fraca: #8e8a84;
+    --g-grade:       #3a3633;
+    --g-trilho:      #403b37;
+
+    /* Os mesmos oito matizes, re-escalonados para o cartão escuro e validados
+       contra ele: banda de luminosidade, croma, separação CVD e contraste. */
+    --c-azul:     #338ced;
+    --c-laranja:  #e76624;
+    --c-agua:     #00a888;
+    --c-amarelo:  #d28e05;
+    --c-rosa:     #e24d8b;
+    --c-verde:    #0aac23;
+    --c-violeta:  #9887ef;
+    --c-vermelho: #eb6263;
+    --c-neutra:   #8b9099;
+    }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --papel:        #1c1b18;
+    --carta:        #232120;
+    --tinta:        #eceae6;
+    --tinta-media:  #a8a49d;
+    --tinta-fraca:  #7d7a74;
+    --regua:        #332f2b;
+    --regua-forte:  #45413b;
+
+    --negativo:       #f08a84;
+    --negativo-fundo: #2b1f1d;
+    --destrutivo-fundo: #f08a84;
+    --destrutivo-tinta: #2b1f1d;
+    --destrutivo-hover: #f6a9a4;
+    --ok-fundo:       #1c2620;
+    --ok-tinta:       #7fc99a;
+    --aviso-fundo:    #2a2318;
+    --aviso-regua:    #4a3f28;
+    --aviso-tinta:    #e0bc74;
+
+    /* No escuro a sombra não eleva nada — quem separa o cartão do fundo é a
+       própria diferença de tom, então a sombra quase some. */
+    --sombra-painel: 0 1px 2px rgba(0, 0, 0, .35);
+
+    /* Tintas do gráfico. */
+    --g-tinta:       #eceae6;
+    --g-tinta-fraca: #8e8a84;
+    --g-grade:       #3a3633;
+    --g-trilho:      #403b37;
+
+    /* Os mesmos oito matizes, re-escalonados para o cartão escuro e validados
+       contra ele: banda de luminosidade, croma, separação CVD e contraste. */
+    --c-azul:     #338ced;
+    --c-laranja:  #e76624;
+    --c-agua:     #00a888;
+    --c-amarelo:  #d28e05;
+    --c-rosa:     #e24d8b;
+    --c-verde:    #0aac23;
+    --c-violeta:  #9887ef;
+    --c-vermelho: #eb6263;
+    --c-neutra:   #8b9099;
+}
+
+/* -------------------------------------------------------------------- base */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+    margin: 0;
+    background: var(--papel);
+    color: var(--tinta);
+    font-family: var(--sans);
+    font-size: 1rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.013em;
+}
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.125rem; }
+h3 { font-size: 1rem; }
+
+p { margin: 0 0 1rem; max-width: 68ch; }
+
+a {
+    color: var(--tinta);
+    text-decoration-color: var(--regua-forte);
+    text-underline-offset: 3px;
+}
+a:hover { text-decoration-color: currentColor; }
+
+/* Texto que só o leitor de tela alcança: para rótulo que a tela já diz de
+   outro jeito, sem tirar o nome acessível do campo. */
+.so-leitor {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Foco sempre visível — é a única forma de navegar sem mouse. */
+:focus-visible {
+    outline: 2px solid var(--tinta);
+    outline-offset: 2px;
+    border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+/* Todo número de dinheiro usa a mesma régua: largura fixa, alinhado à
+   direita. É isso que faz a vírgula decimal cair na mesma coluna. */
+.valor, .saldo-valor, .tabela-total, td.valor, .figura {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.app-shell {
+    display: flex;
+    align-items: flex-start;
+    min-height: 100vh;
+}
+
+.app-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.container {
+    max-width: 68rem;
+    margin: 0 auto;
+    padding: 2.5rem 2rem 4rem;
+}
+
+/* --------------------------------------------------------------- navegação
+   Navegação some de propósito: é aparato. Sem pílulas coloridas; a página
+   atual se marca com peso e um traço, que é o suficiente. */
+
+/* ------------------------------------------------------------------ trilho
+   Recolhido só com ícones; o » abre os rótulos. A largura é a MESMA variável
+   nos dois estados, então a transição é uma linha e nada mais precisa saber
+   qual deles está valendo. */
+.sidebar {
+    --largura-recolhida: 4.75rem;
+    --largura-aberta: 14rem;
+    /* A MOLDURA: só reserva espaço na página. Quem desenha é .trilho. */
+    flex: 0 0 var(--largura-recolhida);
+    width: var(--largura-recolhida);
+}
+
+/* O PAINEL. Separado da moldura porque espiar e fixar fazem coisas
+   diferentes com o espaço:
+   - espiando (mouse em cima): só o painel cresce, POR CIMA do conteúdo. Se
+     empurrasse, cada passada de mouse refluiria gráficos e tabelas embaixo
+     do cursor.
+   - fixado (clique no »): a moldura cresce junto e o conteúdo cede lugar de
+     uma vez, porque aí foi uma decisão e não um esbarrão. */
+.trilho {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 20;
+    width: var(--largura-recolhida);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 1.25rem 0.75rem;
+    background: var(--carta);
+    border-right: 1px solid var(--regua);
+    overflow: hidden;
+}
+
+/* Espiar: só o painel. :focus-within entra junto para quem anda de Tab —
+   sem isso os rótulos nunca apareceriam para o teclado. */
+.sidebar.espiando .trilho,
+.sidebar:focus-within .trilho { width: var(--largura-aberta); }
+
+/* Fixado: a moldura cede o espaço de verdade. */
+:root[data-menu="expandido"] .sidebar {
+    flex-basis: var(--largura-aberta);
+    width: var(--largura-aberta);
+}
+:root[data-menu="expandido"] .trilho { width: var(--largura-aberta); }
+
+@media (prefers-reduced-motion: no-preference) {
+    .trilho { transition: width 0.18s ease-out; }
+    .sidebar { transition: flex-basis 0.18s ease-out, width 0.18s ease-out; }
+}
+
+/* A foto acompanha o menu: pequena no trilho, grande quando abre. Centrada
+   nos dois casos, então ela não escorrega de lado ao crescer. */
+.avatar {
+    flex: none;
+    align-self: center;
+    display: grid;
+    place-items: center;
+    width: var(--lado-foto, 2.75rem);
+    height: var(--lado-foto, 2.75rem);
+    border-radius: 50%;
+    border: 1px solid var(--regua-forte);
+    background: var(--papel);
+    color: var(--tinta-media);
+    font-size: calc(var(--lado-foto, 2.75rem) / 2.6);
+    font-weight: 500;
+    line-height: 1;
+    text-decoration: none;
+    overflow: hidden;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar:hover { border-color: var(--tinta-fraca); }
+
+.sidebar.espiando .trilho,
+.sidebar:focus-within .trilho,
+:root[data-menu="expandido"] .trilho { --lado-foto: 4.5rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .avatar { transition: width 0.18s ease-out, height 0.18s ease-out, font-size 0.18s ease-out; }
+}
+
+.trilho-nome {
+    margin: 0;
+    text-align: center;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+:root:not([data-menu="expandido"]) .sidebar:not(.espiando):not(:focus-within) .trilho-nome { display: none; }
+
+/* O » é um controle, não um item de menu: mora no rodapé com os outros. */
+.expandir { cursor: pointer; }
+:root[data-menu="expandido"] .expandir .icone { transform: rotate(180deg); }
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* Camadas: consultar / configurar / conta. Espaço e um fio bastam —
+   rótulo de grupo aqui seria mobília. */
+.sidebar-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+.sidebar-grupo + .sidebar-grupo {
+    padding-top: 1rem;
+    border-top: 1px solid var(--regua);
+}
+
+/* Linha de navegação: ícone fixo à esquerda, rótulo que aparece ao expandir.
+   O ícone NÃO se move entre os dois estados — é o que faz a abertura parecer
+   uma gaveta e não um recarregamento. */
+.sidebar-nav a,
+.rodape-lateral .expandir,
+.rodape-lateral .tema,
+.rodape-lateral .sair {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.625rem;
+    border: 0;
+    border-radius: var(--raio-controle);
+    background: none;
+    color: var(--tinta-media);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.icone {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+}
+.icone svg { width: 1.375rem; height: 1.375rem; }
+
+/* O rótulo não some com display:none — ele precisa continuar existindo para o
+   leitor de tela. Fica fora do fluxo visual, sem largura. */
+.rotulo {
+    white-space: nowrap;
+    overflow: hidden;
+}
+/* Esconde o rótulo só quando o menu está REALMENTE fechado: nem fixado, nem
+   espiado, nem com o foco dentro. Antes isto olhava só o estado fixado, e os
+   rótulos não apareciam na espiada. */
+:root:not([data-menu="expandido"]) .sidebar:not(.espiando):not(:focus-within) .rotulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    clip-path: inset(50%);
+}
+
+.sidebar-nav a:hover,
+.rodape-lateral .expandir:hover,
+.rodape-lateral .tema:hover,
+.rodape-lateral .sair:hover {
+    background: var(--papel);
+    color: var(--tinta);
+}
+
+/* O item atual é o único bloco sólido da barra — é assim que ele se lê de
+   relance, sem precisar comparar tons. */
+.sidebar-nav a.ativo {
+    background: var(--tinta);
+    color: var(--carta);
+    font-weight: 500;
+}
+.sidebar-nav a.ativo:hover { background: var(--tinta); color: var(--carta); }
+
+@media (hover: hover) {
+    .sidebar-nav a,
+    .rodape-lateral .tema,
+    .rodape-lateral .sair {
+        transition: padding 0.14s ease-out, margin 0.14s ease-out,
+                    background-color 0.14s ease-out, color 0.14s ease-out;
+    }
+    /* O padding cresce e a margem negativa devolve exatamente o que ele somou:
+       o fundo se expande, a caixa de fora não muda, nada ao redor desloca. */
+    .sidebar-nav a:hover,
+    .rodape-lateral .tema:hover,
+    .rodape-lateral .sair:hover {
+        padding: 0.775rem;
+        margin: -0.15rem;
+    }
+}
+
+/* Preferência e saída não são seções do app — ficam à parte, no pé. */
+.rodape-lateral {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: auto;
+    padding-top: 1rem;
+    border-top: 1px solid var(--regua);
+}
+
+/* ------------------------------------------------------- o saldo, o evento
+   A única coisa grande da página. Sem caixa colorida em volta: o número é
+   que é o acontecimento, não o retângulo. */
+
+.saldo-card {
+    margin: 0 0 2.5rem;
+    padding: 0 0 1.75rem;
+    border-bottom: 1px solid var(--regua);
+}
+.saldo-card > span {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--tinta-media);
+    font-size: 0.9375rem;
+}
+.saldo-card strong {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3em;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(2.5rem, 6.5vw, 3.75rem);
+    font-weight: 500;
+    line-height: 1;
+    /* A mono é larga por natureza; sem apertar, o número sai esparramado. */
+    letter-spacing: -0.055em;
+}
+/* O "R$" é aparato, não conteúdo: menor, na sans, e sem disputar com o número. */
+.saldo-card .cifra {
+    font-family: var(--sans);
+    font-size: 0.4em;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--tinta-media);
+}
+.saldo-card small {
+    display: block;
+    margin-top: 0.875rem;
+    color: var(--tinta-media);
+    font-size: 0.875rem;
+}
+.saldo-card.negativo strong { color: var(--negativo); }
+
+/* Sem renda e sem gasto não há número para mostrar; o lugar do número passa a
+   ser a primeira instrução, no tamanho de uma frase e não de uma cifra. */
+.saldo-card .convite {
+    font-family: var(--sans);
+    font-size: clamp(1.375rem, 3vw, 1.75rem);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+}
+.saldo-card small a {
+    color: var(--tinta);
+    text-decoration-color: var(--regua-forte);
+}
+
+/* ----------------------------------------------------------------- painéis */
+
+.graficos {
+    display: grid;
+    gap: 1.25rem;
+    margin-bottom: 2.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(23rem, 100%), 1fr));
+}
+
+.grafico-card,
+.tabela-card {
+    background: var(--carta);
+    border: 1px solid var(--regua);
+    border-radius: var(--raio-painel);
+    box-shadow: var(--sombra-painel);
+}
+
+.grafico-card { padding: 1.5rem; }
+.tabela-card { overflow: hidden; }
+
+.grafico-card h2 { margin-bottom: 0.125rem; }
+.grafico-card svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-top: 1rem;
+    overflow: visible;
+}
+.grafico-rolagem { overflow-x: auto; }
+
+@media (max-width: 34rem) {
+    /* Abaixo disto o gráfico encolheria a ponto de o rótulo sumir; mantém o
+       tamanho legível e deixa arrastar. Quem preferir número abre a tabela. */
+    .grafico-card svg { min-width: 22rem; }
+}
+
+.grafico-legenda {
+    margin: 0;
+    color: var(--tinta-media);
+    font-size: 0.875rem;
+}
+.grafico-legenda .chave {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-right: 1.25rem;
+}
+
+.grafico-vazio {
+    margin: 2rem 0 1rem;
+    color: var(--tinta-fraca);
+    font-size: 0.9375rem;
+    text-align: center;
+}
+
+.tabelas-lista {
+    display: grid;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.tabela-cabecalho {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.125rem 1.5rem;
+    border-bottom: 1px solid var(--regua);
+}
+.tabela-total {
+    color: var(--tinta);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ livro-caixa */
+
+.tabela-wrapper { overflow-x: auto; }
+
+table {
+    width: 100%;
+    min-width: 34rem;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 0.8rem 1.5rem;
+    text-align: left;
+    border-bottom: 1px solid var(--regua);
+    vertical-align: middle;
+}
+
+th {
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+    color: var(--tinta-fraca);
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: var(--papel); }
+
+/* Dinheiro e ações encostam na direita; é lá que a vírgula tem que alinhar. */
+td.valor, th.valor,
+td.acoes, th.acoes { text-align: right; }
+
+td.valor {
+    font-size: 0.9375rem;
+    white-space: nowrap;
+}
+
+/* A coluna que se lê ganha o espaço; marcada por classe, nunca por posição —
+   por posição, a regra pegava a coluna da bolinha de cor em Categorias. */
+th.principal { width: 38%; }
+td.dia, th.dia {
+    width: 6rem;
+    text-align: right;
+    white-space: nowrap;
+}
+td.dia {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.vazio {
+    padding: 2.5rem 1.5rem;
+    color: var(--tinta-fraca);
+    text-align: center;
+}
+
+tr.arquivada td { color: var(--tinta-fraca); }
+
+/* Identidade da categoria: a bolinha acompanha o nome escrito, nunca sozinha. */
+.bolinha {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 0.5rem;
+    border-radius: 50%;
+    vertical-align: 1px;
+}
+
+.positivo, .negativo { font-weight: 500; }
+td .positivo, td.positivo { color: var(--ok-tinta); }
+td .negativo, td.negativo { color: var(--negativo); }
+
+/* ---------------------------------------------------------------- formulários */
+
+.form-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.875rem;
+    margin-bottom: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--carta);
+    border: 1px solid var(--regua);
+    border-radius: var(--raio-painel);
+    box-shadow: var(--sombra-painel);
+}
+
+label {
+    display: grid;
+    gap: 0.3rem;
+    flex: 1 1 10rem;
+    color: var(--tinta-media);
+    font-size: 0.8125rem;
+}
+
+input:not([type="checkbox"]):not([type="hidden"]),
+select {
+    width: 100%;
+    padding: 0.5rem 0.7rem;
+    background: var(--carta);
+    border: 1px solid var(--regua-forte);
+    border-radius: var(--raio-controle);
+    color: var(--tinta);
+    font-family: inherit;
+    font-size: 0.9375rem;
+}
+input[name="valor"] {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+}
+input:focus, select:focus { border-color: var(--tinta); }
+
+/* Um campo de 1 a 31 não precisa da mesma largura de um campo de texto. */
+label.estreito { flex: 0 0 7rem; }
+
+/* Rótulo de caixa de seleção corre ao lado dela, não acima. */
+label.caixa {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex: 0 0 auto;
+    padding-bottom: 0.45rem;
+    color: var(--tinta);
+    font-size: 0.875rem;
+}
+label.caixa input { width: auto; accent-color: var(--tinta); }
+
+button {
+    flex: 0 0 auto;
+    padding: 0.55rem 1.1rem;
+    background: var(--tinta);
+    border: 1px solid var(--tinta);
+    border-radius: var(--raio-controle);
+    color: var(--carta);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+button:hover { background: #343941; border-color: #343941; }
+
+button.perigo {
+    background: transparent;
+    border-color: var(--regua-forte);
+    color: var(--negativo);
+}
+button.perigo:hover { background: var(--negativo-fundo); border-color: var(--negativo); }
+
+/* ------------------------------------------------------- ações nas tabelas */
+
+td.acoes { white-space: nowrap; }
+td.acoes details { display: inline-block; }
+td.acoes summary {
+    color: var(--tinta-media);
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+td.acoes summary:hover { color: var(--tinta); }
+td.acoes form { display: inline-block; margin: 0 0 0 0.5rem; }
+td.acoes button {
+    padding: 0.3rem 0.65rem;
+    font-size: 0.8125rem;
+    background: transparent;
+    border-color: var(--regua-forte);
+    color: var(--tinta-media);
+}
+td.acoes button:hover { background: var(--papel); border-color: var(--tinta); color: var(--tinta); }
+td.acoes button.perigo {
+    border-color: transparent;
+    color: var(--tinta-fraca);
+}
+td.acoes button.perigo:hover {
+    background: var(--negativo-fundo);
+    border-color: var(--negativo);
+    color: var(--negativo);
+}
+
+/* Com o editor aberto a célula vira uma pilha: os botões seguem juntos numa
+   linha e o painel desce inteiro abaixo deles, em vez de se enfiar no meio. */
+td.acoes:has(details[open]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+td.acoes details[open] {
+    order: 2;
+    width: 100%;
+}
+td.acoes details[open] > .form-linha {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.625rem;
+    min-width: 15rem;
+    max-width: 20rem;
+    margin: 0.5rem 0 0.25rem auto;
+    padding: 1rem;
+    background: var(--papel);
+    border: 1px solid var(--regua);
+    border-radius: var(--raio-controle);
+    text-align: left;
+    white-space: normal;
+}
+td.acoes details[open] > .form-linha button {
+    justify-self: start;
+    background: var(--tinta);
+    border-color: var(--tinta);
+    color: var(--carta);
+}
+
+/* -------------------------------------------------------------- mensagens */
+
+.flash-area {
+    max-width: 68rem;
+    margin: 1.5rem auto -0.5rem;
+    padding: 0 2rem;
+    display: grid;
+    gap: 0.5rem;
+}
+.flash {
+    margin: 0;
+    max-width: none;
+    padding: 0.7rem 1rem;
+    border: 1px solid;
+    border-radius: var(--raio-controle);
+    font-size: 0.9375rem;
+}
+.flash-erro { background: var(--negativo-fundo); border-color: #f0cdc9; color: var(--negativo); }
+.flash-sucesso { background: var(--ok-fundo); border-color: #cfe3d5; color: var(--ok-tinta); }
+
+.aviso, .nota {
+    max-width: 68ch;
+    padding: 0.7rem 1rem;
+    border-radius: var(--raio-controle);
+    font-size: 0.875rem;
+}
+.aviso {
+    margin-bottom: 1.5rem;
+    background: var(--aviso-fundo);
+    border: 1px solid var(--aviso-regua);
+    color: var(--aviso-tinta);
+}
+.nota { margin-bottom: 1.5rem; padding-left: 0; color: var(--tinta-media); }
+
+/* ------------------------------------------------------- tabela do gráfico */
+
+.tabela-do-grafico { margin-top: 1.25rem; font-size: 0.875rem; }
+.tabela-do-grafico summary {
+    color: var(--tinta-media);
+    cursor: pointer;
+}
+.tabela-do-grafico table { min-width: 0; margin-top: 0.75rem; }
+.tabela-do-grafico th,
+.tabela-do-grafico td { padding: 0.35rem 0.5rem; }
+.tabela-do-grafico td:not(:first-child) {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+.tabela-do-grafico th:not(:first-child) { text-align: right; }
+
+
+/* ------------------------------------------------------------------ perfil
+   Formulário, não tabela: coluna única e estreita, porque linha comprida de
+   campo é desconfortável de ler e de preencher. Uma seção por tarefa. */
+
+.perfil { max-width: 42rem; }
+
+.perfil-secao {
+    display: grid;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+    padding: 1.5rem;
+    background: var(--carta);
+    border: 1px solid var(--regua);
+    border-radius: var(--raio-painel);
+    box-shadow: var(--sombra-painel);
+}
+
+.perfil-titulo p {
+    margin: 0.2rem 0 0;
+    color: var(--tinta-media);
+    font-size: 0.875rem;
+}
+
+.perfil-form {
+    display: grid;
+    gap: 0.875rem;
+    justify-items: start;
+    max-width: 24rem;
+}
+.perfil-form label { flex: none; width: 100%; }
+.perfil-form label:has(.so-leitor) { gap: 0; }
+.perfil-form button { margin-top: 0.25rem; }
+
+.perfil-foto {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+/* Era um modificador de .avatar, que saiu junto com a barra antiga.
+   Agora se basta. */
+.avatar-grande {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 5rem;
+    height: 5rem;
+    border-radius: 50%;
+    border: 1px solid var(--regua);
+    background: var(--papel);
+    color: var(--tinta-media);
+    overflow: hidden;
+}
+.avatar-grande img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-grande span { font-size: 1.75rem; font-weight: 500; line-height: 1; }
+
+.perfil-foto-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+.perfil-foto-acoes form { margin: 0; }
+
+/* O <input type="file"> não dá para estilizar; o rótulo vira o botão. */
+.botao-arquivo {
+    display: inline-block;
+    width: auto;
+    flex: none;
+    padding: 0.55rem 1.1rem;
+    background: var(--tinta);
+    border: 1px solid var(--tinta);
+    border-radius: var(--raio-controle);
+    color: var(--carta);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+.botao-arquivo:hover { background: #343941; border-color: #343941; }
+.botao-arquivo:focus-within { outline: 2px solid var(--tinta); outline-offset: 2px; }
+
+/* A única parte da interface que usa cor: aqui ela não é enfeite, é o aviso
+   de que a ação não tem volta. */
+.perfil-secao.perigo { border-color: var(--negativo); }
+.perfil-secao.perigo h2 { color: var(--negativo); }
+
+.perfil-perigo summary {
+    width: fit-content;
+    color: var(--negativo);
+    font-size: 0.9375rem;
+    cursor: pointer;
+}
+.perfil-perigo[open] summary { margin-bottom: 1.25rem; }
+.perfil-perigo .perfil-form { max-width: 24rem; }
+
+button.destrutivo {
+    background: var(--destrutivo-fundo);
+    border-color: var(--destrutivo-fundo);
+    color: var(--destrutivo-tinta);
+}
+button.destrutivo:hover {
+    background: var(--destrutivo-hover);
+    border-color: var(--destrutivo-hover);
+}
+
+/* --------------------------------------------------------------- entrada */
+
+.entrada {
+    max-width: 23rem;
+    margin: 0 auto;
+    padding: 10vh 1.5rem 4rem;
+}
+
+/* A marca vai na mono, a mesma fonte dos valores: é de número que este app
+   trata, e isso deve estar dito já na porta de entrada. */
+.marca {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 1.0625rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+}
+.marca-nota {
+    margin: 0.15rem 0 1.5rem;
+    color: var(--tinta-media);
+    font-size: 0.9375rem;
+}
+
+.login {
+    padding: 1.75rem 1.5rem;
+    background: var(--carta);
+    border: 1px solid var(--regua);
+    border-radius: var(--raio-painel);
+    box-shadow: var(--sombra-painel);
+}
+.login h1 { margin-bottom: 1.25rem; font-size: 1.1875rem; }
+.login form { display: grid; gap: 0.875rem; }
+.login label { flex: none; }
+.login button { width: 100%; padding: 0.65rem; }
+.login p { margin: 1.25rem 0 0; font-size: 0.875rem; text-align: center; }
+
+/* ------------------------------------------------------------ responsivo */
+
+@media (max-width: 56rem) {
+    .app-shell { flex-direction: column; }
+
+    /* O trilho vira barra horizontal no topo. Não há gaveta para abrir aqui:
+       o » some e os rótulos ficam escondidos mesmo se a escolha guardada
+       disser "expandido" — não cabem numa linha. */
+    .sidebar,
+    :root[data-menu="expandido"] .sidebar {
+        flex: none;
+        width: 100%;
+    }
+    /* O painel volta ao fluxo: fixo no topo ele cobriria o conteúdo. E aqui
+       não há o que espiar — a barra já está toda à vista. */
+    .trilho,
+    .sidebar.espiando .trilho,
+    .sidebar:focus-within .trilho,
+    :root[data-menu="expandido"] .trilho {
+        position: static;
+        width: 100%;
+        height: auto;
+        --lado-foto: 2.25rem;
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        padding: 0.75rem 1.25rem;
+        overflow: visible;
+        border-right: 0;
+        border-bottom: 1px solid var(--regua);
+    }
+    .trilho-nome { display: none; }
+
+    .rodape-lateral .expandir { display: none; }
+    :root[data-menu="expandido"] .rotulo {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        clip-path: inset(50%);
+    }
+
+    .sidebar-nav { flex-direction: row; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; }
+
+    /* Em barra horizontal as camadas não se leem: os grupos se dissolvem na
+       mesma linha e o fio some junto. */
+    .sidebar-grupo { display: contents; }
+    .sidebar-grupo + .sidebar-grupo { padding-top: 0; border-top: 0; }
+
+    /* A linha-de-menu vertical era 100% de largura; aqui cada uma encolhe
+       para o seu ícone, senão cada item come uma linha inteira. */
+    .sidebar-nav a,
+    .rodape-lateral .expandir,
+    .rodape-lateral .tema,
+    .rodape-lateral .sair {
+        width: auto;
+        padding: 0.5rem;
+    }
+    @media (hover: hover) {
+        .sidebar-nav a:hover,
+        .rodape-lateral .expandir:hover,
+        .rodape-lateral .tema:hover,
+        .rodape-lateral .sair:hover { padding: 0.65rem; }
+    }
+
+    .rodape-lateral {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.25rem;
+        width: auto;
+        margin: 0;
+        padding-top: 0;
+        border-top: 0;
+    }
+    .container { padding: 1.75rem 1.25rem 3rem; }
+    .flash-area { padding: 0 1.25rem; }
+    th, td { padding-left: 1rem; padding-right: 1rem; }
+    .tabela-cabecalho { padding-left: 1rem; padding-right: 1rem; }
+}

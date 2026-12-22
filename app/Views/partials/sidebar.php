@@ -4,37 +4,107 @@ $nomeUsuario = (string)($_SESSION['user_name'] ?? '');
 $fotoUsuario = $_SESSION['user_foto'] ?? null;
 $caminhoAtual = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
-if (empty($_SESSION['csrf'])) {
-    $_SESSION['csrf'] = bin2hex(random_bytes(32));
-}
-$csrfToken = $_SESSION['csrf'];
-
-$links = [
-    '/dashboard' => 'Dashboard',
-    '/historico' => 'Histórico',
-    '/despesas-fixas' => 'Despesas fixas',
-    '/renda' => 'Renda',
+/**
+ * Ícones escritos à mão, inline.
+ *
+ * O app roda offline no XAMPP e não tem etapa de build: biblioteca por CDN
+ * quebraria sem internet, e uma fonte de ícones seria um pacote inteiro para
+ * oito glifos. Inline eles herdam `currentColor` e acompanham o tema sozinhos.
+ *
+ * Todos no mesmo gabarito: 24×24, traço 1.6, pontas arredondadas.
+ */
+$icones = [
+    // Fatia de pizza: a visão do mês fechado em partes.
+    '/dashboard' => '<circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/>',
+    // Prancheta: o registro do que já passou.
+    '/historico' => '<path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="M9 12h6M9 16h4"/>',
+    // Calendário: a despesa que volta todo mês, sempre no mesmo dia.
+    '/despesas-fixas' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+    // Seta entrando: dinheiro que chega.
+    '/renda' => '<path d="M12 3v10M8.5 9.5 12 13l3.5-3.5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+    // Etiqueta: o rótulo que se pendura no gasto.
+    '/categorias' => '<path d="M3 11.9V4.5a1.5 1.5 0 0 1 1.5-1.5h7.4a2 2 0 0 1 1.4.6l7.1 7.1a2 2 0 0 1 0 2.8l-6.9 6.9a2 2 0 0 1-2.8 0L3.6 13.3a2 2 0 0 1-.6-1.4Z"/><circle cx="7.5" cy="7.5" r="1.4"/>',
+    // Retângulo com tarja: o cartão visto de frente.
+    // Folha com seta para dentro: o arquivo que entra. Não repete a seta
+    // de /renda, que num trilho só de ícones viraria o mesmo desenho.
+    // Pessoa: só aparece quando não há foto.
+    '/perfil' => '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/>',
 ];
-?>
-<aside class="sidebar">
-    <form method="post" action="/perfil/foto" enctype="multipart/form-data" id="form-foto">
-        <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
-        <label class="avatar" for="input-foto" title="Clique para trocar a foto">
-            <?php if ($fotoUsuario): ?>
-                <img src="<?= $e($fotoUsuario) ?>" alt="Foto de <?= $e($nomeUsuario) ?>">
-            <?php else: ?>
-                <span>Adicionar<br>foto</span>
-            <?php endif; ?>
-            <input type="file" id="input-foto" name="foto" accept="image/png,image/jpeg,image/webp" hidden onchange="document.getElementById('form-foto').submit()">
-        </label>
-    </form>
 
-    <p class="sidebar-nome"><?= $e($nomeUsuario) ?></p>
+$iconeTema = '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/>';
+$iconeSair = '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="m10 16 4-4-4-4M14 12H3"/>';
+
+// Três camadas, por função: o que se consulta, o que se configura e a conta.
+$grupos = [
+    [
+        '/dashboard' => 'Este mês',
+        '/historico' => 'Histórico',
+    ],
+    [
+        '/despesas-fixas' => 'Despesas fixas',
+        '/renda' => 'Renda',
+        '/categorias' => 'Categorias',
+    ],
+    [
+        '/perfil' => 'Perfil',
+    ],
+];
+
+/** Envolve o traçado no SVG padrão, para não repetir os atributos oito vezes. */
+$svg = static fn (string $tracado): string =>
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"'
+    . ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+    . $tracado . '</svg>';
+?>
+<aside class="sidebar" id="barra-lateral">
+  <div class="trilho">
+    <a class="avatar" href="/perfil" title="Ver o seu perfil">
+        <?php if ($fotoUsuario): ?>
+            <img src="<?= $e($fotoUsuario) ?>" alt="">
+        <?php else: ?>
+            <span aria-hidden="true"><?= $e(mb_strtoupper(mb_substr($nomeUsuario, 0, 1))) ?></span>
+        <?php endif; ?>
+    </a>
+
+    <p class="trilho-nome"><?= $e($nomeUsuario) ?></p>
 
     <nav class="sidebar-nav" aria-label="Menu principal">
-        <?php foreach ($links as $href => $rotulo): ?>
-            <a href="<?= $e($href) ?>" <?= $caminhoAtual === $href ? 'class="ativo" aria-current="page"' : '' ?>><?= $e($rotulo) ?></a>
+        <?php foreach ($grupos as $links): ?>
+            <div class="sidebar-grupo">
+                <?php foreach ($links as $href => $rotulo): ?>
+                    <?php $aqui = $caminhoAtual === $href; ?>
+                    <a href="<?= $e($href) ?>" title="<?= $e($rotulo) ?>"
+                       <?= $aqui ? 'class="ativo" aria-current="page"' : '' ?>>
+                        <?php /* O rosto já está no topo; aqui o glifo basta. */ ?>
+                        <span class="icone"><?= $svg($icones[$href]) ?></span>
+                        <span class="rotulo"><?= $e($rotulo) ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
         <?php endforeach; ?>
-        <a href="/logout">Sair</a>
     </nav>
+
+    <div class="rodape-lateral">
+        <?php /* Sem JS nada disso funciona, então só existe se houver JS. */ ?>
+        <noscript><style>.expandir { display: none; }</style></noscript>
+        <button type="button" class="expandir" id="botao-expandir"
+                aria-expanded="false" aria-controls="barra-lateral"
+                aria-label="Fixar o menu aberto" title="Fixar o menu aberto">
+            <span class="icone"><?= $svg('<path d="m7 6 6 6-6 6M13 6l6 6-6 6"/>') ?></span>
+            <span class="rotulo" id="rotulo-expandir">Fixar aberto</span>
+        </button>
+
+
+        <noscript><style>.tema { display: none; }</style></noscript>
+        <button type="button" class="tema" id="botao-tema" aria-pressed="false" title="Modo escuro">
+            <span class="icone"><?= $svg($iconeTema) ?></span>
+            <span class="rotulo" id="rotulo-tema">Modo escuro</span>
+        </button>
+
+        <a class="sair" href="/logout" title="Sair">
+            <span class="icone"><?= $svg($iconeSair) ?></span>
+            <span class="rotulo">Sair</span>
+        </a>
+    </div>
+  </div>
 </aside>

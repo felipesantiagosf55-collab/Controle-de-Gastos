@@ -1,0 +1,11 @@
+parameters:
+    level: 7
+    paths:
+        - app
+        - public
+        - tests
+    excludePaths:
+        # Views são templates: variáveis vêm do Response::view, não de um escopo
+        # que a análise estática consiga enxergar.
+        - app/Views
+    treatPhpDocTypesAsCertain: false
