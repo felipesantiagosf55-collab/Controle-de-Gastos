@@ -89,10 +89,10 @@ final class UsuariosEmMemoria implements UserRepositoryInterface
         $this->linhas[$id]['senha'] = $senhaHash;
     }
 
-    /** @return array{lancamentos:int, despesas_fixas:int, categorias:int, meses_fechados:int} */
+    /** @return array{lancamentos:int, despesas_fixas:int, categorias:int, meses_fechados:int, cartoes:int} */
     public function resumoDosDados(int $id): array
     {
-        return ['lancamentos' => 0, 'despesas_fixas' => 0, 'categorias' => 0, 'meses_fechados' => 0];
+        return ['lancamentos' => 0, 'despesas_fixas' => 0, 'categorias' => 0, 'meses_fechados' => 0, 'cartoes' => 0];
     }
 
     public function excluirConta(int $id): void

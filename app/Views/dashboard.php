@@ -14,6 +14,7 @@ use App\Core\Paleta;
  * @var array<int, array{nome: string, cor: string, total: float}> $porCategoria
  * @var array<int, array{mes: string, renda: float, gastos: float}> $evolucao
  * @var string $csrf
+ * @var array<int, array{nome: string, ciclo: \App\Core\CicloDeFatura}> $faturasFechadas
  */
 
 $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -27,6 +28,7 @@ $categoriasVariaveis = $categoriasVariaveis ?? [];
 $porCategoria = $porCategoria ?? [];
 $evolucao = $evolucao ?? [];
 $csrf = $csrf ?? '';
+$faturasFechadas = $faturasFechadas ?? [];
 
 // Os dois baldes vêm do TIPO da categoria no banco, não de um nome cravado no
 // código: é isso que faz uma categoria nova cair no lugar certo.
@@ -123,6 +125,18 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
     <?php if ($mesFechado): ?>
         <p class="aviso">Este mês já foi fechado no histórico e não aceita mais alterações.</p>
     <?php endif; ?>
+
+    <?php foreach ($faturasFechadas as $fatura): ?>
+        <?php $ciclo = $fatura['ciclo']; $dias = $ciclo->diasAteVencer; ?>
+        <p class="aviso aviso-fatura">
+            <strong>Fatura do <?= $e($fatura['nome']) ?> fechada</strong>
+            em <?= $e($ciclo->fechamento->format('d/m')) ?>.
+            <?= $dias === 0
+                    ? 'Vence hoje.'
+                    : 'Vence ' . $e($ciclo->vencimento->format('d/m'))
+                      . ($dias === 1 ? ', amanhã.' : ', em ' . $dias . ' dias.') ?>
+        </p>
+    <?php endforeach; ?>
 
     <?php $semNada = $rendaAtual <= 0 && $totalGasto <= 0; ?>
     <section class="saldo-card <?= $saldo < 0 ? 'negativo' : '' ?><?= $semNada ? ' vazio-convite' : '' ?>">

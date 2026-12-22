@@ -89,7 +89,7 @@ final class PdoUserRepository implements UserRepositoryInterface
     }
 
     /**
-     * @return array{lancamentos:int, despesas_fixas:int, categorias:int, meses_fechados:int}
+     * @return array{lancamentos:int, despesas_fixas:int, categorias:int, meses_fechados:int, cartoes:int}
      */
     public function resumoDosDados(int $id): array
     {
@@ -106,6 +106,7 @@ final class PdoUserRepository implements UserRepositoryInterface
             'despesas_fixas' => $contar('despesas_fixas'),
             'categorias' => $contar('categorias'),
             'meses_fechados' => $contar('historico_mensal'),
+            'cartoes' => $contar('cartoes'),
         ];
     }
 
@@ -126,7 +127,7 @@ final class PdoUserRepository implements UserRepositoryInterface
         $this->pdo->beginTransaction();
 
         try {
-            foreach (['lancamentos', 'despesas_fixas', 'rendas', 'historico_mensal', 'categorias'] as $tabela) {
+            foreach (['lancamentos', 'despesas_fixas', 'rendas', 'historico_mensal', 'categorias', 'cartoes'] as $tabela) {
                 $statement = $this->pdo->prepare("DELETE FROM {$tabela} WHERE usuario_id = ?");
                 $statement->execute([$id]);
             }

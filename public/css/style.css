@@ -886,8 +886,30 @@ td.acoes details[open] > .form-linha button {
     border: 1px solid var(--aviso-regua);
     color: var(--aviso-tinta);
 }
+/* O aviso de fatura some no meio dos outros se não tiver peso: ele é o
+   único que pede uma ação com data. */
+.aviso-fatura { max-width: none; }
+.aviso-fatura + .aviso-fatura { margin-top: -1rem; }
 .nota { margin-bottom: 1.5rem; padding-left: 0; color: var(--tinta-media); }
 
+/* --------------------------------------------------------------- cartões */
+
+.etiqueta {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--regua-forte);
+    border-radius: 999px;
+    color: var(--tinta-media);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+.etiqueta.fechada {
+    background: var(--aviso-fundo);
+    border-color: var(--aviso-regua);
+    color: var(--aviso-tinta);
+}
+td.ciclo { color: var(--tinta-media); font-size: 0.9375rem; }
+td.ciclo small { color: var(--tinta-fraca); }
 /* ------------------------------------------------------- tabela do gráfico */
 
 .tabela-do-grafico { margin-top: 1.25rem; font-size: 0.875rem; }

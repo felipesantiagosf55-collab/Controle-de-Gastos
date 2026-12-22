@@ -4,6 +4,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/app/Core/Autoload.php';
 
 use App\Controllers\AuthController;
+use App\Controllers\CartaoController;
 use App\Controllers\CategoryController;
 use App\Controllers\DashboardController;
 use App\Controllers\FinanceController;
@@ -15,6 +16,7 @@ use App\Core\ErrorHandler;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Router;
+use App\Repositories\PdoCartaoRepository;
 use App\Repositories\PdoCategoryRepository;
 use App\Repositories\PdoDespesaFixaRepository;
 use App\Repositories\PdoHistoricoRepository;
@@ -53,6 +55,7 @@ $pdo = Database::connection();
 
 // Repositórios: um por tabela, sem regra de negócio dentro.
 $usuarios = new PdoUserRepository($pdo);
+$cartoes = new PdoCartaoRepository($pdo);
 $categorias = new PdoCategoryRepository($pdo);
 $lancamentos = new PdoLancamentoRepository($pdo);
 $despesasFixasRepo = new PdoDespesaFixaRepository($pdo);
@@ -74,11 +77,13 @@ $dashboard = new DashboardController(
     $fechamento,
     $rendas,
     $relatorios,
-    $categorias
+    $categorias,
+    $cartoes
 );
 $gastos = new GastoController($lancamentos, $historico, $categorias, $fechamento);
 $financas = new FinanceController($despesasFixas, $rendas, $historico, $categorias, $fechamento);
 $categoriasCtrl = new CategoryController($categorias);
+$cartoesCtrl = new CartaoController($cartoes);
 
 $router = new Router();
 
@@ -120,5 +125,11 @@ $router->post('/categorias', [$categoriasCtrl, 'store']);
 $router->post('/categorias/{id}/editar', [$categoriasCtrl, 'update']);
 $router->post('/categorias/{id}/arquivar', [$categoriasCtrl, 'archive']);
 $router->post('/categorias/{id}/excluir', [$categoriasCtrl, 'destroy']);
+
+$router->get('/cartoes', [$cartoesCtrl, 'index']);
+$router->post('/cartoes', [$cartoesCtrl, 'store']);
+$router->post('/cartoes/{id}/editar', [$cartoesCtrl, 'update']);
+$router->post('/cartoes/{id}/ativar', [$cartoesCtrl, 'toggle']);
+$router->post('/cartoes/{id}/excluir', [$cartoesCtrl, 'destroy']);
 
 $router->dispatch(Request::capture());

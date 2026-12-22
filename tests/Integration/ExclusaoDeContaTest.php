@@ -41,6 +41,7 @@ final class ExclusaoDeContaTest extends TestCase
             $pdo->exec("INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia) VALUES ({$id}, {$id}0, 'Gasto', 50, 'variavel', '2026-12-01')");
             $pdo->exec("INSERT INTO rendas (usuario_id, valor, vigente_desde) VALUES ({$id}, 3000, '2026-12-01')");
             $pdo->exec("INSERT INTO historico_mensal (usuario_id, mes_referencia, total_gastos, renda_no_mes, saldo, status) VALUES ({$id}, '2026-11-01', 50, 3000, 2950, 'fechado')");
+            $pdo->exec("INSERT INTO cartoes (usuario_id, nome, dia_fechamento, dia_vencimento) VALUES ({$id}, 'Cartao', 5, 10)");
         }
     }
 
@@ -71,7 +72,7 @@ final class ExclusaoDeContaTest extends TestCase
     {
         $this->usuarios->excluirConta(1);
 
-        foreach (['lancamentos', 'despesas_fixas', 'rendas', 'historico_mensal', 'categorias', 'usuarios'] as $tabela) {
+        foreach (['lancamentos', 'despesas_fixas', 'rendas', 'historico_mensal', 'categorias', 'cartoes', 'usuarios'] as $tabela) {
             self::assertSame(0, $this->contar($tabela, 1), "Sobrou linha em {$tabela}.");
         }
     }
@@ -80,7 +81,7 @@ final class ExclusaoDeContaTest extends TestCase
     {
         $this->usuarios->excluirConta(1);
 
-        foreach (['lancamentos', 'despesas_fixas', 'rendas', 'historico_mensal', 'categorias', 'usuarios'] as $tabela) {
+        foreach (['lancamentos', 'despesas_fixas', 'rendas', 'historico_mensal', 'categorias', 'cartoes', 'usuarios'] as $tabela) {
             self::assertSame(1, $this->contar($tabela, 2), "A conta vizinha perdeu linha em {$tabela}.");
         }
     }
@@ -95,6 +96,7 @@ final class ExclusaoDeContaTest extends TestCase
             'despesas_fixas' => 1,
             'categorias' => 1,
             'meses_fechados' => 1,
+            'cartoes' => 1,
         ], $this->usuarios->resumoDosDados(1));
     }
 
@@ -107,6 +109,7 @@ final class ExclusaoDeContaTest extends TestCase
             'despesas_fixas' => 0,
             'categorias' => 0,
             'meses_fechados' => 0,
+            'cartoes' => 0,
         ], $this->usuarios->resumoDosDados(3));
     }
 

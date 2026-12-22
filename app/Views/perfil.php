@@ -118,6 +118,7 @@ $csrf = $csrf ?? '';
         'despesas_fixas' => ['despesa fixa', 'despesas fixas'],
         'categorias' => ['categoria', 'categorias'],
         'meses_fechados' => ['mês fechado', 'meses fechados'],
+    'cartoes' => ['cartão', 'cartões'],
     ] as $chave => [$singular, $plural]) {
         $quantos = (int) ($resumo[$chave] ?? 0);
         if ($quantos > 0) {

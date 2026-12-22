@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\AuthMiddleware;
+use App\Core\CicloDeFatura;
 use App\Core\Csrf;
 use App\Core\Response;
+use App\Repositories\PdoCartaoRepository;
 use App\Repositories\PdoCategoryRepository;
 use App\Repositories\PdoRendaRepository;
 use App\Services\RelatorioService;
@@ -19,7 +21,8 @@ final class DashboardController
         private readonly FechamentoMensalService $closing,
         private readonly PdoRendaRepository $rendas,
         private readonly RelatorioService $relatorios,
-        private readonly PdoCategoryRepository $categorias
+        private readonly PdoCategoryRepository $categorias,
+        private readonly PdoCartaoRepository $cartoes
     ) {}
 
     public function index(): void
@@ -38,6 +41,33 @@ final class DashboardController
             'evolucao' => $this->relatorios->evolucaoMensal($userId, 6),
             'csrf' => Csrf::token(),
             'userName' => $_SESSION['user_name'] ?? '',
+            'faturasFechadas' => $this->faturasFechadas($userId),
         ]);
+    }
+
+    /**
+     * Cartões ativos cuja fatura já fechou e ainda não passou do vencimento.
+     *
+     * Cartão desativado não entra: desativar existe justamente para calar o
+     * aviso de um cartão que o usuário não usa mais, sem apagar o cadastro.
+     *
+     * @return list<array{nome: string, ciclo: CicloDeFatura}>
+     */
+    private function faturasFechadas(int $userId): array
+    {
+        $fechadas = [];
+
+        foreach ($this->cartoes->doUsuario($userId, false) as $cartao) {
+            $ciclo = CicloDeFatura::de(
+                (int) $cartao['dia_fechamento'],
+                (int) $cartao['dia_vencimento']
+            );
+
+            if ($ciclo->fechada) {
+                $fechadas[] = ['nome' => (string) $cartao['nome'], 'ciclo' => $ciclo];
+            }
+        }
+
+        return $fechadas;
     }
 }

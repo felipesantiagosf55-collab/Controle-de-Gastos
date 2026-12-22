@@ -67,7 +67,7 @@ final class BancoDeTeste
     public static function limpar(PDO $pdo): void
     {
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (['historico_mensal', 'lancamentos', 'despesas_fixas', 'rendas', 'categorias', 'usuarios'] as $tabela) {
+        foreach (['historico_mensal', 'lancamentos', 'despesas_fixas', 'rendas', 'cartoes', 'categorias', 'usuarios'] as $tabela) {
             $pdo->exec("TRUNCATE TABLE `{$tabela}`");
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');

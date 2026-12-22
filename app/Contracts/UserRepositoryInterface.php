@@ -23,7 +23,7 @@ interface UserRepositoryInterface
     /**
      * Quanto a conta tem de cada coisa, para a tela dizer o que será apagado.
      *
-     * @return array{lancamentos:int, despesas_fixas:int, categorias:int, meses_fechados:int}
+     * @return array{lancamentos:int, despesas_fixas:int, categorias:int, meses_fechados:int, cartoes:int}
      */
     public function resumoDosDados(int $id): array;
 

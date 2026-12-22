@@ -106,6 +106,43 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 As fontes ficam em `public/fonts/` e são servidas pelo próprio app: ele roda offline
 no XAMPP e não deveria depender de CDN para ter a própria cara.
 
+## Cartões
+
+Um cartão aqui é só um calendário: nome, dia em que fecha e dia em que vence.
+Número, bandeira e limite não são pedidos — nada disso é necessário para
+responder "a fatura já fechou?", e o que não é guardado não vaza.
+
+Quando a fatura fecha, o painel avisa até o dia do vencimento:
+
+> **Fatura do Nubank fechada** em 20/12. Vence 28/12, em 6 dias.
+
+Passado o vencimento o aviso some, porque o sistema não sabe se foi pago —
+e insistir seria afirmar o que não se sabe. Cartão desativado não avisa:
+é para isso que desativar existe, em vez de apagar o cadastro.
+
+### Por que o ciclo é calculado, não guardado
+
+Uma data de fechamento gravada no banco nasce velha: no mês seguinte ela está
+errada. O que se guarda é o **dia do mês**; a data de cada ciclo sai de
+`App\Core\CicloDeFatura`, que não toca no banco e por isso é testável sozinho.
+
+A conta tem mais armadilha do que parece, e cada uma virou teste:
+
+- **Nem todo mês tem o dia 31.** Um cartão que fecha dia 31 fecha dia 28 em
+  fevereiro, 29 em ano bissexto, 30 em abril.
+- **Subtrair um mês não funciona.** `31/03` menos um mês dá `03/03` no PHP, não
+  `28/02`. Todo salto de mês passa pelo primeiro dia do mês e só então escolhe
+  o dia, limitado ao último daquele mês.
+- **O vencimento pode cair no mês seguinte.** Fecha dia 28 e vence dia 5: o
+  vencimento é 05 do mês que vem, não do mês do fechamento.
+- **A hora do dia não entra na conta.** Com ela, "hoje é o dia do fechamento"
+  seria falso durante as 24 horas do próprio dia.
+
+Os valores foram conferidos contra uma fatura real: fechamento 05/12/2026,
+vencimento 10/12/2026 e próximo fechamento 05/01/2027 — os três batem.
+
+O banco também segura a faixa, com `CHECK (dia BETWEEN 1 AND 31)` nas duas
+colunas: um dia inválido vindo por outro caminho viraria data errada silenciosa.
 ### Barra lateral
 
 Trilho estreito só de ícones (4,75rem), com a foto no topo. Abre de dois jeitos,
@@ -310,6 +347,10 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
 | POST | `/categorias/{id}/editar` | Edita nome e cor (o tipo não muda) |
 | POST | `/categorias/{id}/arquivar` | Arquiva ou reativa uma categoria |
 | POST | `/categorias/{id}/excluir` | Exclui uma categoria sem uso |
+| GET/POST | `/cartoes` | Lista os cartões, com o estado da fatura, e cadastra |
+| POST | `/cartoes/{id}/editar` | Edita nome e os dias de fechamento e vencimento |
+| POST | `/cartoes/{id}/ativar` | Desativa ou reativa (desativado não avisa) |
+| POST | `/cartoes/{id}/excluir` | Remove um cartão |
 
 ## Segurança
 

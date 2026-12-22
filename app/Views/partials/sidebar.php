@@ -25,6 +25,7 @@ $icones = [
     // Etiqueta: o rótulo que se pendura no gasto.
     '/categorias' => '<path d="M3 11.9V4.5a1.5 1.5 0 0 1 1.5-1.5h7.4a2 2 0 0 1 1.4.6l7.1 7.1a2 2 0 0 1 0 2.8l-6.9 6.9a2 2 0 0 1-2.8 0L3.6 13.3a2 2 0 0 1-.6-1.4Z"/><circle cx="7.5" cy="7.5" r="1.4"/>',
     // Retângulo com tarja: o cartão visto de frente.
+    '/cartoes' => '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19"/><path d="M6 14.5h3.5"/>',
     // Folha com seta para dentro: o arquivo que entra. Não repete a seta
     // de /renda, que num trilho só de ícones viraria o mesmo desenho.
     // Pessoa: só aparece quando não há foto.
@@ -44,6 +45,7 @@ $grupos = [
         '/despesas-fixas' => 'Despesas fixas',
         '/renda' => 'Renda',
         '/categorias' => 'Categorias',
+        '/cartoes' => 'Cartões',
     ],
     [
         '/perfil' => 'Perfil',
