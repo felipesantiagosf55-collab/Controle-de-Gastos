@@ -74,5 +74,22 @@ jobs:
       - name: Análise estática
         run: composer stan
 
+      - name: Conferir que o banco respondeu
+        # Sem isto o CI consegue ficar verde sem testar quase nada: quando o
+        # banco não sobe, os testes de integração se pulam sozinhos e a suíte
+        # ainda sai com código 0. Aqui a ausência do banco é erro, e aparece
+        # com nome próprio na lista de passos em vez de virar 62 silêncios.
+        run: |
+          php -r '
+            try {
+              new PDO("mysql:host=" . getenv("DB_HOST") . ";port=" . getenv("DB_PORT"),
+                      getenv("DB_USER"), getenv("DB_PASSWORD"),
+                      [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+              echo "banco respondeu\n";
+            } catch (PDOException $e) {
+              fwrite(STDERR, "banco nao respondeu: " . $e->getMessage() . "\n");
+              exit(1);
+            }'
+
       - name: Testes
         run: composer test

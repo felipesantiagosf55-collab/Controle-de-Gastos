@@ -49,6 +49,14 @@ final class BackupGeralServiceTest extends TestCase
 
     protected function tearDown(): void
     {
+        // setUp() pula o teste quando não há MySQL, e pula antes de definir
+        // $pasta. O tearDown roda mesmo assim, e ler uma propriedade tipada
+        // não inicializada é Error, não aviso: o teste pulado virava erro, e
+        // a suíte inteira saía com código 2. isset() não estoura nesse caso.
+        if (!isset($this->pasta)) {
+            return;
+        }
+
         foreach (glob($this->pasta . '/*') ?: [] as $arquivo) {
             @unlink($arquivo);
         }
