@@ -92,4 +92,24 @@ jobs:
             }'
 
       - name: Testes
-        run: composer test
+        run: composer test -- --log-junit junit.xml
+
+      - name: Relatar os testes que falharam
+        # O log do Actions é privado neste repositório, mas as anotações são
+        # públicas. Transformar cada falha numa anotação deixa o motivo visível
+        # na própria linha do código no pull request, sem abrir o log.
+        if: failure()
+        run: |
+          php -r '
+            if (!is_file("junit.xml")) { exit(0); }
+            $xml = simplexml_load_file("junit.xml");
+            foreach ($xml->xpath("//testcase") as $caso) {
+              foreach (["failure", "error"] as $tipo) {
+                if (!isset($caso->$tipo)) { continue; }
+                $recado = trim((string) $caso->$tipo);
+                $recado = str_replace(["%", "\r", "\n"], ["%25", "", "%0A"], $recado);
+                printf("::error file=%s,line=%s::%s :: %s\n",
+                  (string) $caso["file"], (string) $caso["line"],
+                  (string) $caso["class"] . "::" . (string) $caso["name"], $recado);
+              }
+            }'
