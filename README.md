@@ -353,6 +353,43 @@ duas semanas, mas também tem tudo, porque nada mudou.
 A geração nunca derruba a página: se falhar, a falha vai para o log e o painel
 responde normalmente.
 
+### No celular
+
+A barra lateral some e entra uma **barra de baixo**, flutuante e translúcida.
+Duas razões, nenhuma estética: dez destinos não cabem numa linha — viravam
+três fileiras de ícones sem rótulo — e o alto da tela é justamente onde o
+polegar não chega.
+
+A foto fica no alto da tela, como no desktop, e leva ao perfil. Ela rola com
+a página de propósito: fixa, custaria uma faixa permanente numa tela pequena,
+e o que precisa estar sempre ao alcance é a navegação — essa está embaixo.
+
+São quatro alvos de ~81×55px (Este mês, Histórico, Cartões, Mais); o resto
+mora na folha **Mais**, um `<dialog>` nativo. Nativo de propósito: ele prende
+o foco dentro, fecha no Escape e deixa o fundo inerte sem uma linha de JS
+para isso.
+
+O vidro é `backdrop-filter`, com o fundo tirado do `--carta` do tema — por
+isso ele acompanha claro e escuro em vez de ser um branco cravado. Onde
+`backdrop-filter` não existe, o fundo vira sólido: feio é melhor que
+ilegível. A inspiração veio do GlassSurface do React Bits, mas nada foi
+instalado — o projeto continua sem dependência de runtime.
+
+O item atual segue sendo o único bloco sólido, como na barra lateral; aqui o
+bloco fica só atrás do ícone, porque sólido no item inteiro apagaria o vidro.
+
+### Rolagem lateral
+
+Resolvida na raiz. `.app-shell` usa `align-items: flex-start` para alinhar ao
+topo enquanto é uma **linha**; virando **coluna** no celular, esse mesmo valor
+passou a reger a largura, e `.app-content` esticava até 586px numa tela de
+375. Todas as telas rolavam de lado por causa disso — não das tabelas nem do
+gráfico. Em coluna o certo é `stretch`.
+
+As caixas que rolam por dentro (`.tabela-wrapper`, `.grafico-rolagem`)
+ganharam `min-width: 0`: sem isso elas crescem até o tamanho do conteúdo e
+quem rola passa a ser a página.
+
 ### Barra lateral
 
 Trilho estreito só de ícones (4,75rem), com a foto no topo. Abre de dois jeitos,

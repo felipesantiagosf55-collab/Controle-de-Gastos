@@ -102,9 +102,10 @@ $svg = static fn (string $tracado): string =>
 
 
         <noscript><style>.tema { display: none; }</style></noscript>
-        <button type="button" class="tema" id="botao-tema" aria-pressed="false" title="Modo escuro">
+        <?php /* Sem id: o script acha os dois botões de tema pela classe. */ ?>
+        <button type="button" class="tema" aria-pressed="false" title="Modo escuro">
             <span class="icone"><?= $svg($iconeTema) ?></span>
-            <span class="rotulo" id="rotulo-tema">Modo escuro</span>
+            <span class="rotulo">Modo escuro</span>
         </button>
 
         <a class="sair" href="/logout" title="Sair">
@@ -114,3 +115,69 @@ $svg = static fn (string $tracado): string =>
     </div>
   </div>
 </aside>
+
+<?php
+/* ---------------------------------------------------------------- celular
+   A barra de cima virava três fileiras de ícones no celular: dez destinos
+   não cabem numa linha, e o alto da tela é justamente onde o polegar não
+   chega. Aqui embaixo são quatro alvos largos, e o resto mora na folha.
+
+   Markup separado, e não a mesma barra reestilizada: a estrutura é outra
+   (quatro + folha, não dez em fila). Só uma das duas existe por vez —
+   display: none tira a outra também do leitor de tela. */
+$principais = [
+    '/dashboard' => 'Este mês',
+    '/historico' => 'Histórico',
+    '/cartoes'   => 'Cartões',
+];
+$naFolha = ['/despesas-fixas', '/renda', '/categorias', '/importar', '/exportar', '/perfil'];
+
+// Os nomes já estão em $grupos, repartidos por camada; aqui vale a busca direta.
+$rotulos = array_merge(...$grupos);
+$estouNaFolha = in_array($caminhoAtual, $naFolha, true);
+$iconeMais = '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>';
+?>
+<nav class="barra-celular" aria-label="Menu do celular">
+    <?php foreach ($principais as $href => $rotulo): ?>
+        <?php $aqui = $caminhoAtual === $href; ?>
+        <a href="<?= $e($href) ?>"<?= $aqui ? ' class="ativo" aria-current="page"' : '' ?>>
+            <span class="icone"><?= $svg($icones[$href]) ?></span>
+            <span class="rotulo-celular"><?= $e($rotulo) ?></span>
+        </a>
+    <?php endforeach; ?>
+
+    <button type="button" id="abrir-mais"<?= $estouNaFolha ? ' class="ativo"' : '' ?>
+            aria-haspopup="dialog" aria-expanded="false">
+        <span class="icone"><?= $svg($iconeMais) ?></span>
+        <span class="rotulo-celular">Mais</span>
+    </button>
+</nav>
+
+<dialog class="folha-mais" id="folha-mais" aria-label="Mais opções">
+    <div class="folha-corpo">
+        <div class="folha-alca" aria-hidden="true"></div>
+
+        <div class="folha-itens">
+            <?php foreach ($naFolha as $href): ?>
+                <?php $aqui = $caminhoAtual === $href; ?>
+                <a href="<?= $e($href) ?>"<?= $aqui ? ' class="ativo" aria-current="page"' : '' ?>>
+                    <span class="icone"><?= $svg($icones[$href]) ?></span>
+                    <span><?= $e($rotulos[$href] ?? $href) ?></span>
+                </a>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="folha-rodape">
+            <noscript><style>.folha-rodape .tema { display: none; }</style></noscript>
+            <button type="button" class="tema" aria-pressed="false" title="Modo escuro">
+                <span class="icone"><?= $svg($iconeTema) ?></span>
+                <span class="rotulo">Modo escuro</span>
+            </button>
+
+            <a class="sair" href="/logout">
+                <span class="icone"><?= $svg($iconeSair) ?></span>
+                <span class="rotulo">Sair</span>
+            </a>
+        </div>
+    </div>
+</dialog>

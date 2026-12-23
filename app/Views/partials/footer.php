@@ -4,8 +4,11 @@
         <?php endif; ?>
         <script>
             (function () {
-                var botao = document.getElementById('botao-tema');
-                if (!botao) { return; }
+                /* Agora há DOIS botões de tema: o da barra lateral e o da
+                   folha do celular. getElementById pegaria só o primeiro, e
+                   no celular o botão ficaria mudo. */
+                var botoes = document.querySelectorAll('.tema');
+                if (!botoes.length) { return; }
 
                 var raiz = document.documentElement;
                 var escuroNoSistema = window.matchMedia('(prefers-color-scheme: dark)');
@@ -18,21 +21,25 @@
                 /* O rótulo diz o que o clique FAZ, não em que modo você está.
                    Escreve só no <span>: o textContent do botão levaria o ícone
                    junto. O title é o que aparece com o menu recolhido. */
-                var rotulo = document.getElementById('rotulo-tema');
-
                 function rotular() {
                     var escuro = estaEscuro();
                     var texto = escuro ? 'Modo claro' : 'Modo escuro';
-                    if (rotulo) { rotulo.textContent = texto; }
-                    botao.setAttribute('title', texto);
-                    botao.setAttribute('aria-pressed', escuro ? 'true' : 'false');
+
+                    Array.prototype.forEach.call(botoes, function (botao) {
+                        var rotulo = botao.querySelector('.rotulo');
+                        if (rotulo) { rotulo.textContent = texto; }
+                        botao.setAttribute('title', texto);
+                        botao.setAttribute('aria-pressed', escuro ? 'true' : 'false');
+                    });
                 }
 
-                botao.addEventListener('click', function () {
-                    var novo = estaEscuro() ? 'light' : 'dark';
-                    raiz.setAttribute('data-theme', novo);
-                    try { localStorage.setItem('tema', novo); } catch (erro) {}
-                    rotular();
+                Array.prototype.forEach.call(botoes, function (botao) {
+                    botao.addEventListener('click', function () {
+                        var novo = estaEscuro() ? 'light' : 'dark';
+                        raiz.setAttribute('data-theme', novo);
+                        try { localStorage.setItem('tema', novo); } catch (erro) {}
+                        rotular();
+                    });
                 });
 
                 /* Mudou no sistema operacional e não há escolha explícita? Acompanha. */
@@ -128,6 +135,31 @@
                 });
 
                 sincronizar();
+            })();
+
+            /* A folha "Mais" do celular. <dialog> nativo resolve sozinho o
+               que daria trabalho na mão: prende o foco dentro, fecha no
+               Escape e deixa o resto da página inerte. Aqui sobra só abrir,
+               fechar no toque fora e manter o aria-expanded honesto. */
+            (function () {
+                var botao = document.getElementById('abrir-mais');
+                var folha = document.getElementById('folha-mais');
+                if (!botao || !folha || typeof folha.showModal !== 'function') { return; }
+
+                botao.addEventListener('click', function () {
+                    folha.showModal();
+                    botao.setAttribute('aria-expanded', 'true');
+                });
+
+                folha.addEventListener('close', function () {
+                    botao.setAttribute('aria-expanded', 'false');
+                });
+
+                /* O <dialog> ocupa a tela toda e o visual fica no .folha-corpo;
+                   um clique que cai fora do corpo é um clique no fundo. */
+                folha.addEventListener('click', function (evento) {
+                    if (!evento.target.closest('.folha-corpo')) { folha.close(); }
+                });
             })();
         </script>
     </body></html>

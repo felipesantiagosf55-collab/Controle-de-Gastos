@@ -93,6 +93,13 @@
 
     --sombra-painel: 0 1px 2px rgba(34, 37, 43, .04), 0 8px 24px -16px rgba(34, 37, 43, .18);
 
+    /* Vidro da barra do celular. Translúcido do --carta do tema, não um branco
+       cravado: é isso que faz o vidro ser deste app e não de qualquer um. */
+    --vidro:        rgba(255, 255, 255, .72);
+    --vidro-borda:  rgba(34, 37, 43, .10);
+    --vidro-brilho: rgba(255, 255, 255, .85);
+    --vidro-sombra: 0 2px 10px rgba(34, 37, 43, .07), 0 12px 32px -12px rgba(34, 37, 43, .22);
+
     /* As cores do gráfico vivem aqui porque o SVG é montado no servidor: ele
        escreve var(--c-azul, #257de0) e quem decide o tom é esta folha. */
     --c-azul:     #257de0;
@@ -123,6 +130,11 @@
 @media (prefers-color-scheme: dark) {
     :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
+
+    --vidro:        rgba(35, 33, 32, .72);
+    --vidro-borda:  rgba(255, 255, 255, .10);
+    --vidro-brilho: rgba(255, 255, 255, .07);
+    --vidro-sombra: 0 2px 10px rgba(0, 0, 0, .30), 0 12px 32px -12px rgba(0, 0, 0, .55);
 
     --papel:        #1c1b18;
     --carta:        #232120;
@@ -169,6 +181,11 @@
 
 :root[data-theme="dark"] {
     color-scheme: dark;
+
+    --vidro:        rgba(35, 33, 32, .72);
+    --vidro-borda:  rgba(255, 255, 255, .10);
+    --vidro-brilho: rgba(255, 255, 255, .07);
+    --vidro-sombra: 0 2px 10px rgba(0, 0, 0, .30), 0 12px 32px -12px rgba(0, 0, 0, .55);
 
     --papel:        #1c1b18;
     --carta:        #232120;
@@ -601,7 +618,15 @@ a:hover { text-decoration-color: currentColor; }
     box-shadow: var(--sombra-painel);
 }
 
-.grafico-card { padding: 1.5rem; }
+.grafico-card {
+    padding: 1.5rem;
+
+    /* min-width: 0 — item de grid nasce com min-width: auto, que o impede de
+       encolher abaixo do próprio conteúdo. Com o svg em min-width: 22rem numa
+       tela estreita, o card virava um piso de 402px e empurrava a página
+       inteira: a rolagem lateral não era do gráfico, era do documento. */
+    min-width: 0;
+}
 .tabela-card { overflow: hidden; }
 
 .grafico-card h2 { margin-bottom: 0.125rem; }
@@ -612,7 +637,13 @@ a:hover { text-decoration-color: currentColor; }
     margin-top: 1rem;
     overflow: visible;
 }
-.grafico-rolagem { overflow-x: auto; }
+/* Quem rola é esta caixa, não a página. O min-width: 0 é o que deixa ela
+   ficar menor que o svg lá dentro — sem ele o overflow nunca entra em ação. */
+.grafico-rolagem {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
 
 @media (max-width: 34rem) {
     /* Abaixo disto o gráfico encolheria a ponto de o rótulo sumir; mantém o
@@ -662,7 +693,13 @@ a:hover { text-decoration-color: currentColor; }
 
 /* ------------------------------------------------------------ livro-caixa */
 
-.tabela-wrapper { overflow-x: auto; }
+/* Mesma história da .grafico-rolagem: sem min-width: 0 o wrapper cresce até
+   o tamanho da tabela e quem rola passa a ser a página. */
+.tabela-wrapper {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
 
 table {
     width: 100%;
@@ -1161,80 +1198,266 @@ button.destrutivo:hover {
 
 /* ------------------------------------------------------------ responsivo */
 
+/* --------------------------------------------------------- topo do celular
+   Só existe no celular; no desktop o rosto já está no alto da barra lateral.
+   Rola com a página: fixo custaria uma faixa permanente, e o que precisa
+   estar sempre ao alcance é a navegação, que está embaixo. */
+.topo-celular {
+    display: none;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem 0;
+    color: var(--tinta);
+    text-decoration: none;
+}
+.topo-celular .avatar { --lado-foto: 2.5rem; }
+.topo-celular-nome {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------- barra do celular
+   Fica escondida acima de 56rem; no celular ela substitui a barra lateral.
+
+   Vidro: backdrop-filter faz o trabalho que no React Bits precisa de SVG,
+   canvas e um pacote inteiro — aqui são duas linhas e nenhuma dependência.
+   O fundo sai do --carta do tema, então o vidro acompanha claro e escuro em
+   vez de ser um branco cravado.
+
+   Quatro alvos de ~84px cada numa tela de 375. O quinto destino não entra:
+   mais itens significam alvos menores, e alvo pequeno no polegar é erro de
+   toque. O resto mora na folha "Mais". */
+.barra-celular {
+    display: none;
+    position: fixed;
+    z-index: 30;
+    right: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    left: 0.75rem;
+
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.375rem;
+
+    background: var(--vidro);
+    border: 1px solid var(--vidro-borda);
+    border-radius: 1.5rem;
+    box-shadow: var(--vidro-sombra), inset 0 1px 0 var(--vidro-brilho);
+}
+
+/* O -webkit- ainda é o que o Safari do iPhone entende. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .barra-celular,
+    .folha-mais .folha-corpo {
+        -webkit-backdrop-filter: blur(20px) saturate(180%);
+        backdrop-filter: blur(20px) saturate(180%);
+    }
+}
+
+/* Sem backdrop-filter o translúcido vira texto ilegível sobre o conteúdo que
+   passa por baixo. Aí o fundo fica sólido: feio é melhor que ilegível. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .barra-celular,
+    .folha-mais .folha-corpo { background: var(--carta); }
+}
+
+.barra-celular a,
+.barra-celular button {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+
+    /* 52px de altura: acima do mínimo de alvo de toque, com folga. */
+    min-height: 52px;
+    padding: 0.375rem 0.25rem;
+
+    background: none;
+    border: 0;
+    border-radius: 1.125rem;
+    color: var(--tinta-media);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.barra-celular .icone {
+    display: grid;
+    place-items: center;
+}
+.barra-celular .icone svg { width: 22px; height: 22px; }
+
+.rotulo-celular {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.01em;
+}
+
+/* Mesma ideia da barra lateral: o item atual é o único bloco sólido, e é
+   assim que ele se lê de relance. Aqui o bloco é só atrás do ícone — sólido
+   no item inteiro apagaria o vidro que ele está por cima. */
+.barra-celular .ativo { color: var(--tinta); }
+.barra-celular .ativo .icone {
+    width: 2.75rem;
+    height: 1.75rem;
+    background: var(--tinta);
+    border-radius: 0.875rem;
+    color: var(--carta);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .barra-celular .icone { transition: background-color 0.16s ease-out, width 0.16s ease-out; }
+}
+
+.barra-celular a:active,
+.barra-celular button:active { color: var(--tinta); }
+
+/* ------------------------------------------------------------ folha "Mais"
+   <dialog> nativo de propósito: foco presa dentro, Escape fecha e o fundo
+   fica inerte sem uma linha de JS para isso. */
+.folha-mais {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 0 auto;
+    padding: 0;
+    background: none;
+    border: 0;
+}
+.folha-mais:not([open]) { display: none; }
+
+.folha-mais::backdrop {
+    background: rgba(12, 12, 14, .45);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+}
+
+.folha-corpo {
+    position: fixed;
+    right: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    left: 0.75rem;
+
+    padding: 0.75rem;
+
+    background: var(--vidro);
+    border: 1px solid var(--vidro-borda);
+    border-radius: 1.5rem;
+    box-shadow: var(--vidro-sombra), inset 0 1px 0 var(--vidro-brilho);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .folha-mais[open] .folha-corpo { animation: folha-sobe 0.22s ease-out; }
+}
+@keyframes folha-sobe {
+    from { transform: translateY(1rem); opacity: 0; }
+}
+
+/* A alça não faz nada: diz que isto veio de baixo e volta para baixo. */
+.folha-alca {
+    width: 2.25rem;
+    height: 0.25rem;
+    margin: 0 auto 0.75rem;
+    background: var(--tinta-fraca);
+    border-radius: 999px;
+    opacity: .5;
+}
+
+.folha-itens {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.25rem;
+}
+
+.folha-itens a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+
+    min-height: 72px;
+    padding: 0.5rem 0.25rem;
+
+    border-radius: 1rem;
+    color: var(--tinta-media);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-align: center;
+    text-decoration: none;
+}
+.folha-itens a .icone svg { width: 22px; height: 22px; }
+.folha-itens a.ativo {
+    background: var(--tinta);
+    color: var(--carta);
+}
+
+.folha-rodape {
+    display: flex;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--vidro-borda);
+}
+.folha-rodape .tema,
+.folha-rodape .sair {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+
+    min-height: 48px;
+    padding: 0.5rem;
+
+    background: none;
+    border: 0;
+    border-radius: 1rem;
+    color: var(--tinta-media);
+    font: inherit;
+    font-size: 0.875rem;
+    text-decoration: none;
+    cursor: pointer;
+}
+.folha-rodape .icone svg { width: 20px; height: 20px; }
+
 @media (max-width: 56rem) {
-    .app-shell { flex-direction: column; }
-
-    /* O trilho vira barra horizontal no topo. Não há gaveta para abrir aqui:
-       o » some e os rótulos ficam escondidos mesmo se a escolha guardada
-       disser "expandido" — não cabem numa linha. */
-    .sidebar,
-    :root[data-menu="expandido"] .sidebar {
-        flex: none;
-        width: 100%;
-    }
-    /* O painel volta ao fluxo: fixo no topo ele cobriria o conteúdo. E aqui
-       não há o que espiar — a barra já está toda à vista. */
-    .trilho,
-    .sidebar.espiando .trilho,
-    .sidebar:focus-within .trilho,
-    :root[data-menu="expandido"] .trilho {
-        position: static;
-        width: 100%;
-        height: auto;
-        --lado-foto: 2.25rem;
-        flex-direction: row;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.5rem 1rem;
-        padding: 0.75rem 1.25rem;
-        overflow: visible;
-        border-right: 0;
-        border-bottom: 1px solid var(--regua);
-    }
-    .trilho-nome { display: none; }
-
-    .rodape-lateral .expandir { display: none; }
-    :root[data-menu="expandido"] .rotulo {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        clip-path: inset(50%);
+    /* align-items: flex-start existe para alinhar ao topo enquanto o shell é
+       uma LINHA. Virando coluna, esse mesmo valor passa a reger a largura: os
+       itens encolhem para o próprio conteúdo e .app-content esticava até 586px
+       numa tela de 375 — a rolagem lateral de todas as telas vinha daqui, não
+       das tabelas nem do gráfico. Em coluna, o certo é ocupar a largura. */
+    .app-shell {
+        flex-direction: column;
+        align-items: stretch;
     }
 
-    .sidebar-nav { flex-direction: row; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; }
+    /* A barra lateral some: quem navega aqui é a barra de baixo. Antes ela
+       virava uma linha horizontal no topo, e dez destinos não cabem numa
+       linha — quebravam em três fileiras de ícones sem rótulo, no canto da
+       tela onde o polegar não alcança. */
+    .sidebar { display: none; }
 
-    /* Em barra horizontal as camadas não se leem: os grupos se dissolvem na
-       mesma linha e o fio some junto. */
-    .sidebar-grupo { display: contents; }
-    .sidebar-grupo + .sidebar-grupo { padding-top: 0; border-top: 0; }
+    .barra-celular { display: flex; }
+    .topo-celular { display: flex; }
 
-    /* A linha-de-menu vertical era 100% de largura; aqui cada uma encolhe
-       para o seu ícone, senão cada item come uma linha inteira. */
-    .sidebar-nav a,
-    .rodape-lateral .expandir,
-    .rodape-lateral .tema,
-    .rodape-lateral .sair {
-        width: auto;
-        padding: 0.5rem;
-    }
-    @media (hover: hover) {
-        .sidebar-nav a:hover,
-        .rodape-lateral .expandir:hover,
-        .rodape-lateral .tema:hover,
-        .rodape-lateral .sair:hover { padding: 0.65rem; }
-    }
 
-    .rodape-lateral {
-        flex-direction: row;
-        align-items: center;
-        gap: 0.25rem;
-        width: auto;
-        margin: 0;
-        padding-top: 0;
-        border-top: 0;
+
+    /* O padding de baixo abre espaço para a barra flutuante: sem ele a
+       última linha de cada página fica escondida atrás dela. A safe-area é
+       a faixa do indicador de início do iPhone. */
+    /* 1rem no topo, e não 1.75: a linha da foto logo acima já deu o respiro.
+       Embaixo, espaço para a barra flutuante — sem ele a última linha da
+       página fica escondida atrás dela. A safe-area é a faixa do indicador
+       de início do iPhone. */
+    .container {
+        padding: 1rem 1.25rem calc(6.5rem + env(safe-area-inset-bottom, 0px));
     }
-    .container { padding: 1.75rem 1.25rem 3rem; }
     .flash-area { padding: 0 1.25rem; }
     th, td { padding-left: 1rem; padding-right: 1rem; }
     .tabela-cabecalho { padding-left: 1rem; padding-right: 1rem; }
