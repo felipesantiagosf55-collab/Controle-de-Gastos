@@ -38,9 +38,9 @@ final class ExclusaoDeContaTest extends TestCase
             $pdo->exec("INSERT INTO usuarios (id, nome, email, senha) VALUES ({$id}, 'U{$id}', 'u{$id}@local.test', 'x')");
             $pdo->exec("INSERT INTO categorias (id, usuario_id, nome, tipo, cor) VALUES ({$id}0, {$id}, 'Cat', 'variavel', '#257de0')");
             $pdo->exec("INSERT INTO despesas_fixas (usuario_id, categoria_id, descricao, valor, dia_vencimento, ativo) VALUES ({$id}, {$id}0, 'Fixa', 100, 5, 1)");
-            $pdo->exec("INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia) VALUES ({$id}, {$id}0, 'Gasto', 50, 'variavel', '2026-12-01')");
+            $pdo->exec("INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia) VALUES ({$id}, {$id}0, 'Gasto', 50, 'gasto', '2026-12-01')");
             $pdo->exec("INSERT INTO rendas (usuario_id, valor, vigente_desde) VALUES ({$id}, 3000, '2026-12-01')");
-            $pdo->exec("INSERT INTO historico_mensal (usuario_id, mes_referencia, total_gastos, renda_no_mes, saldo, status) VALUES ({$id}, '2026-11-01', 50, 3000, 2950, 'fechado')");
+            $pdo->exec("INSERT INTO historico_mensal (usuario_id, mes_referencia, total_gastos, renda_no_mes, saldo, status) VALUES ({$id}, '2026-11', 50, 3000, 2950, 'positivo')");
             $pdo->exec("INSERT INTO cartoes (usuario_id, nome, dia_fechamento, dia_vencimento) VALUES ({$id}, 'Cartao', 5, 10)");
         }
     }
@@ -89,7 +89,7 @@ final class ExclusaoDeContaTest extends TestCase
     /** O resumo é o que a tela mostra antes de perguntar: precisa bater. */
     public function testResumoContaOQueVaiSerApagado(): void
     {
-        $this->pdo->exec("INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia) VALUES (1, 10, 'Outro', 20, 'variavel', '2026-12-02')");
+        $this->pdo->exec("INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia) VALUES (1, 10, 'Outro', 20, 'gasto', '2026-12-02')");
 
         self::assertSame([
             'lancamentos' => 2,

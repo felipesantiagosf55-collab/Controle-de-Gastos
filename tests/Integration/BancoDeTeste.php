@@ -41,6 +41,15 @@ final class BancoDeTeste
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
 
+            // O MySQL do XAMPP vem sem modo estrito; o do CI vem com ele. Sem isto
+            // um valor fora de ENUM ou um texto longo demais é só aviso aqui e
+            // erro lá, e o teste passa na máquina e quebra depois de subir.
+            // Igualar o modo faz a diferença aparecer onde dá para consertar.
+            $pdo->exec(
+                "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,"
+                . "NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'"
+            );
+
             $pdo->exec("DROP DATABASE IF EXISTS `{$banco}`");
             $pdo->exec("CREATE DATABASE `{$banco}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
             $pdo->exec("USE `{$banco}`");

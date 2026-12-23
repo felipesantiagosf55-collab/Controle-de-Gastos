@@ -104,7 +104,7 @@ final class ImportacaoServiceTest extends TestCase
     public function testMesFechadoNaoAceitaImportacao(): void
     {
         $this->pdo->exec("INSERT INTO historico_mensal (usuario_id, mes_referencia, total_gastos, renda_no_mes, saldo, status)
-                          VALUES (1, '2026-11', 0, 3000, 3000, 'fechado')");
+                          VALUES (1, '2026-11', 0, 3000, 3000, 'positivo')");
 
         $analisadas = $this->importacao->analisar(1, [
             $this->linha('2026-11-15', 'De novembro', 10.0),
