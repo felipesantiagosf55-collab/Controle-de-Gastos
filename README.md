@@ -136,6 +136,40 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Mensagem que some e aviso que fica
+
+Há dois tipos de recado na tela, e eles não se parecem porque não são a mesma coisa.
+
+**Evento** é a mensagem de uma ação: "Gasto adicionado", "Categoria criada". Aconteceu
+uma vez e não descreve o estado da tela. Vira *toast*: uma pílula escura que entra pela
+direita, conta o tempo numa barra fina e sai sozinha. Dá para arrastar para o lado ou
+fechar no ×.
+
+**Estado** é o aviso de fatura: "fecha em 3 dias" continua verdade no próximo
+carregamento, e por isso fica no fluxo da página. Um toast aqui seria perda de
+informação — sumiria em quatro segundos e voltaria a aparecer a cada visita.
+
+#### O pavio é o cronômetro
+
+A barra que queima não acompanha um `setTimeout`: ela **é** a contagem. Quem dispensa o
+toast é o `animationend` dela. Por isso pausar a animação no hover, uma linha de CSS,
+pausa a contagem de verdade — sem o risco clássico de a barra parar enquanto um timer
+invisível segue correndo e fecha o aviso na cara de quem estava lendo.
+
+#### Erro não some sozinho
+
+Sucesso tem pavio e vai embora; erro não tem e fica até alguém fechar. "Senha incorreta"
+que evapora em quatro segundos é um erro que o usuário pode nunca ter lido — e ele é
+justamente quem precisava de tempo. Por isso o erro usa `role="alert"` e o sucesso usa
+`role="status"`: um interrompe o leitor de tela, o outro espera a vez.
+
+#### Fundo escuro mesmo no tema claro
+
+O toast flutua por cima da página e precisa se separar dela. O preto usado é o mesmo
+`--carta` do tema escuro, então sai da paleta do projeto e não de um `#000` qualquer.
+No tema escuro, em que inverter deixaria um retângulo branco gritando na tela, ele sobe
+um degrau de luminosidade em vez de inverter.
+
 As fontes ficam em `public/fonts/` e são servidas pelo próprio app: ele roda offline
 no XAMPP e não deveria depender de CDN para ter a própria cara.
 

@@ -98,6 +98,15 @@
     --vidro:        rgba(255, 255, 255, .72);
     --vidro-borda:  rgba(34, 37, 43, .10);
     --vidro-brilho: rgba(255, 255, 255, .85);
+
+    /* Toast. Fundo escuro mesmo no tema claro, de propósito: ele flutua por
+       cima da página e precisa se separar dela. O preto é quente porque é o
+       mesmo --carta do tema escuro — sai da paleta, não de um #000 qualquer. */
+    --toast-fundo:   #232120;
+    --toast-tinta:   #eceae6;
+    --toast-media:   #a8a49d;
+    --toast-borda:   rgba(255, 255, 255, .10);
+    --toast-fusivel: #e0bc74;
     --vidro-sombra: 0 2px 10px rgba(34, 37, 43, .07), 0 12px 32px -12px rgba(34, 37, 43, .22);
 
     /* As cores do gráfico vivem aqui porque o SVG é montado no servidor: ele
@@ -130,6 +139,11 @@
 @media (prefers-color-scheme: dark) {
     :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
+
+    /* No escuro a página já é escura: o toast sobe um degrau em vez de
+       inverter, senão viraria um retângulo branco gritando na tela. */
+    --toast-fundo:   #322e2a;
+    --toast-borda:   rgba(255, 255, 255, .14);
 
     --vidro:        rgba(35, 33, 32, .72);
     --vidro-borda:  rgba(255, 255, 255, .10);
@@ -181,6 +195,11 @@
 
 :root[data-theme="dark"] {
     color-scheme: dark;
+
+    /* No escuro a página já é escura: o toast sobe um degrau em vez de
+       inverter, senão viraria um retângulo branco gritando na tela. */
+    --toast-fundo:   #322e2a;
+    --toast-borda:   rgba(255, 255, 255, .14);
 
     --vidro:        rgba(35, 33, 32, .72);
     --vidro-borda:  rgba(255, 255, 255, .10);
@@ -910,23 +929,106 @@ td.acoes details[open] > .form-linha button {
 
 /* -------------------------------------------------------------- mensagens */
 
-.flash-area {
-    max-width: 68rem;
-    margin: 1.5rem auto -0.5rem;
-    padding: 0 2rem;
+/* A mensagem de uma ação ("Gasto adicionado") é evento: aconteceu uma vez e
+   não descreve o estado da tela. Por isso ela flutua, avisa e sai. O aviso de
+   fatura é o contrário — é estado, continua verdade no próximo carregamento —
+   e por isso fica no fluxo da página, onde sempre esteve. */
+.toast-pilha {
+    position: fixed;
+    z-index: 60;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.625rem;
+    /* A pilha é um retângulo invisível grande; se ela recebesse o ponteiro,
+       engoliria cliques no conteúdo atrás. Só os toasts recebem. */
+    pointer-events: none;
+}
+.toast {
+    pointer-events: auto;
+    position: relative;
+    overflow: hidden;
+    width: min(22.25rem, calc(100vw - 2.5rem));
     display: grid;
-    gap: 0.5rem;
-}
-.flash {
-    margin: 0;
-    max-width: none;
-    padding: 0.7rem 1rem;
-    border: 1px solid;
-    border-radius: var(--raio-controle);
+    grid-template-columns: 1fr auto;
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem 1rem;
+    border: 1px solid var(--toast-borda);
+    border-radius: 12px;
+    background: var(--toast-fundo);
+    color: var(--toast-tinta);
     font-size: 0.9375rem;
+    line-height: 1.45;
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .45);
+    /* Sem isto o navegador trata o arrasto horizontal como rolagem da página
+       e o gesto de dispensar nunca chega ao JS. */
+    touch-action: pan-y;
+    animation: toast-entra .4s cubic-bezier(.2, .8, .2, 1) both;
 }
-.flash-erro { background: var(--negativo-fundo); border-color: #f0cdc9; color: var(--negativo); }
-.flash-sucesso { background: var(--ok-fundo); border-color: #cfe3d5; color: var(--ok-tinta); }
+.toast p { margin: 0; }
+
+/* O -2% é o "settle": ele passa um fio do lugar e volta, que é o que faz
+   parecer que tem peso em vez de só aparecer. */
+@keyframes toast-entra {
+    from { transform: translateX(110%); opacity: 0; }
+    60%  { transform: translateX(-2%); opacity: 1; }
+    to   { transform: translateX(0); }
+}
+
+.toast-fechar {
+    flex: none;
+    padding: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--toast-media);
+    cursor: pointer;
+    transition: background-color .15s ease-out, color .15s ease-out;
+}
+.toast-fechar:hover { background: rgba(255, 255, 255, .10); color: var(--toast-tinta); }
+.toast-fechar svg { width: 14px; height: 14px; }
+
+/* O pavio: ele É o cronômetro, não um enfeite ao lado de um. Quem dispensa o
+   toast é o fim desta animação, então parar a animação no hover pausa a
+   contagem de verdade — sem um setTimeout competindo com a barra. */
+.toast-fusivel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--toast-fusivel);
+    transform-origin: left;
+    animation: toast-queima var(--toast-tempo, 4500ms) linear forwards;
+}
+@keyframes toast-queima {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
+}
+.toast:hover .toast-fusivel,
+.toast:focus-within .toast-fusivel { animation-play-state: paused; }
+
+.toast.arrastando { transition: none; cursor: grabbing; }
+.toast.saindo {
+    animation: none;
+    transform: translateX(var(--toast-saida, 110%));
+    opacity: 0;
+    transition: transform .25s ease-in, opacity .25s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* A entrada e a saída somem; o pavio fica. Ele não é enfeite: é a única
+       pista de quanto tempo resta antes de a mensagem ir embora. */
+    .toast { animation: none; }
+    .toast.saindo { transition: opacity .2s linear; transform: none; }
+}
 
 .aviso, .nota {
     max-width: 68ch;
@@ -1469,7 +1571,17 @@ button.destrutivo:hover {
     .container {
         padding: 1rem 1.25rem calc(6.5rem + env(safe-area-inset-bottom, 0px));
     }
-    .flash-area { padding: 0 1.25rem; }
+
+    /* O toast tem que ficar ACIMA da barra de vidro, senão nasce atrás dela.
+       A barra ocupa ~52px de item mais o respiro de 0.75rem em volta; 5.75rem
+       passa por cima disso com folga, e o safe-area cuida do iPhone. */
+    .toast-pilha {
+        right: 0.75rem;
+        left: 0.75rem;
+        bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+        align-items: stretch;
+    }
+    .toast { width: auto; }
     th, td { padding-left: 1rem; padding-right: 1rem; }
     .tabela-cabecalho { padding-left: 1rem; padding-right: 1rem; }
 }

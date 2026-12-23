@@ -161,5 +161,77 @@
                     if (!evento.target.closest('.folha-corpo')) { folha.close(); }
                 });
             })();
+
+            /* Toasts: fechar no botão, no fim do pavio e no arrasto.
+               Não há setTimeout aqui de propósito. O cronômetro é a animação
+               do pavio, e o fim dela é o que dispensa — assim o pause no hover
+               (que é CSS) pausa a contagem de verdade, em vez de a barra parar
+               enquanto um timer invisível continua correndo. */
+            (function () {
+                var pilha = document.querySelector('.toast-pilha');
+                if (!pilha) { return; }
+
+                var ARRASTO_MINIMO = 40;
+
+                function dispensar(toast, paraOnde) {
+                    if (toast.dataset.saindo) { return; }
+                    toast.dataset.saindo = '1';
+                    toast.classList.remove('arrastando');
+                    toast.classList.add('saindo');
+                    toast.style.setProperty('--toast-saida', paraOnde || '110%');
+
+                    var tirar = function () {
+                        if (toast.parentNode) { toast.parentNode.removeChild(toast); }
+                        if (!pilha.children.length && pilha.parentNode) {
+                            pilha.parentNode.removeChild(pilha);
+                        }
+                    };
+                    toast.addEventListener('transitionend', tirar, { once: true });
+                    /* transitionend não dispara se a transição for cortada — por
+                       exemplo com o motion reduzido a zero no sistema. */
+                    setTimeout(tirar, 400);
+                }
+
+                Array.prototype.forEach.call(pilha.querySelectorAll('.toast'), function (toast) {
+                    var fechar = toast.querySelector('.toast-fechar');
+                    if (fechar) {
+                        fechar.addEventListener('click', function () { dispensar(toast); });
+                    }
+
+                    var pavio = toast.querySelector('.toast-fusivel');
+                    if (pavio) {
+                        pavio.addEventListener('animationend', function () { dispensar(toast); });
+                    }
+
+                    var inicio = null;
+
+                    toast.addEventListener('pointerdown', function (evento) {
+                        if (evento.target.closest('.toast-fechar')) { return; }
+                        inicio = evento.clientX;
+                        toast.classList.add('arrastando');
+                        toast.setPointerCapture(evento.pointerId);
+                    });
+
+                    toast.addEventListener('pointermove', function (evento) {
+                        if (inicio === null) { return; }
+                        toast.style.transform = 'translateX(' + (evento.clientX - inicio) + 'px)';
+                    });
+
+                    function soltar(evento) {
+                        if (inicio === null) { return; }
+                        var andou = evento.clientX - inicio;
+                        inicio = null;
+                        toast.classList.remove('arrastando');
+                        toast.style.transform = '';
+
+                        if (Math.abs(andou) >= ARRASTO_MINIMO) {
+                            dispensar(toast, andou < 0 ? '-110%' : '110%');
+                        }
+                    }
+
+                    toast.addEventListener('pointerup', soltar);
+                    toast.addEventListener('pointercancel', soltar);
+                });
+            })();
         </script>
     </body></html>
