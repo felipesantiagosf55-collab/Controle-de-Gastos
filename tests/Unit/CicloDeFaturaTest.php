@@ -134,4 +134,70 @@ final class CicloDeFaturaTest extends TestCase
         self::assertSame('2026-12-10', $ciclo->vencimento->format('Y-m-d'));
         self::assertFalse($ciclo->fechada, 'venceu no mesmo dia em que fechou, e isso já passou');
     }
+
+    /**
+     * Fecha dia 5, vence dia 10. Em 03/01 a fatura de dezembro já venceu, e a
+     * próxima fecha em 05/01: faltam dois dias, então o aviso antecipado vale.
+     */
+    public function testAvisaQuandoFaltamPoucosDiasParaFechar(): void
+    {
+        $ciclo = CicloDeFatura::de(5, 10, $this->em('2027-01-03'));
+
+        self::assertSame(2, $ciclo->diasAteFechar);
+        self::assertTrue($ciclo->prestesAFechar(3));
+    }
+
+    public function testNaoAvisaQuandoAindaFaltaMuito(): void
+    {
+        // 20/12: o próximo fechamento é 05/01, dezesseis dias à frente.
+        $ciclo = CicloDeFatura::de(5, 10, $this->em('2026-12-20'));
+
+        self::assertFalse($ciclo->prestesAFechar(3));
+    }
+
+    /**
+     * A borda exata: com a janela de três dias, faltando três avisa e faltando
+     * quatro não. É onde um `<` no lugar de `<=` passaria despercebido.
+     */
+    public function testABordaDaJanelaDeAviso(): void
+    {
+        self::assertTrue(CicloDeFatura::de(5, 10, $this->em('2027-01-02'))->prestesAFechar(3));
+        self::assertFalse(CicloDeFatura::de(5, 10, $this->em('2027-01-01'))->prestesAFechar(3));
+    }
+
+    /**
+     * Fatura fechada esperando pagamento manda mais que "a próxima fecha logo".
+     * Fecha dia 5 e vence dia 2 do mês seguinte: em 02/01 as duas coisas são
+     * verdade ao mesmo tempo, e só o pagamento deve aparecer.
+     */
+    public function testFaturaEsperandoPagamentoGanhaDoAvisoAntecipado(): void
+    {
+        $ciclo = CicloDeFatura::de(5, 2, $this->em('2027-01-02'));
+
+        self::assertTrue($ciclo->fechada);
+        self::assertSame(3, $ciclo->diasAteFechar);
+        self::assertFalse($ciclo->prestesAFechar(3));
+    }
+
+    /**
+     * No dia do fechamento `diasAteFechar` aponta para o mês que vem, não para
+     * zero — quem avisa nesse dia é `fechada`.
+     */
+    public function testNoDiaDoFechamentoNaoEAvisoAntecipado(): void
+    {
+        $ciclo = CicloDeFatura::de(5, 10, $this->em('2026-12-05'));
+
+        self::assertTrue($ciclo->fechada);
+        self::assertFalse($ciclo->prestesAFechar(3));
+        self::assertGreaterThan(3, $ciclo->diasAteFechar);
+    }
+
+    /** Fevereiro: cartão que fecha dia 31 fecha no dia 28, e o aviso segue isso. */
+    public function testAvisoSegueOFechamentoEncurtadoDeFevereiro(): void
+    {
+        $ciclo = CicloDeFatura::de(31, 10, $this->em('2027-02-26'));
+
+        self::assertSame('2027-02-28', $ciclo->proximoFechamento->format('Y-m-d'));
+        self::assertTrue($ciclo->prestesAFechar(3));
+    }
 }

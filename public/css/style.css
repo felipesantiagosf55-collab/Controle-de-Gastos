@@ -952,6 +952,17 @@ td.acoes details[open] > .form-linha button {
    único que pede uma ação com data. */
 .aviso-fatura { max-width: none; }
 .aviso-fatura + .aviso-fatura { margin-top: -1rem; }
+
+/* O âmbar é reservado para o que cobra uma ação com prazo — fatura fechada,
+   mês travado. "Fecha em 3 dias" não cobra nada: só informa de que lado do
+   fechamento a próxima compra cai. Dando a ele a mesma cor, os dois perdem:
+   quem precisa pagar não enxerga mais a diferença. Fica neutro, de propósito. */
+.aviso-previa {
+    background: var(--carta);
+    border-color: var(--regua);
+    color: var(--tinta-media);
+}
+.aviso-previa strong { color: var(--tinta); }
 .nota { margin-bottom: 1.5rem; padding-left: 0; color: var(--tinta-media); }
 
 /* --------------------------------------------------------------- cartões */

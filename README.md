@@ -145,13 +145,32 @@ Um cartão aqui é só um calendário: nome, dia em que fecha e dia em que vence
 Número, bandeira e limite não são pedidos — nada disso é necessário para
 responder "a fatura já fechou?", e o que não é guardado não vaza.
 
-Quando a fatura fecha, o painel avisa até o dia do vencimento:
+Três dias antes de fechar, o painel avisa:
+
+> **Fatura do Nubank fecha em 3 dias**, em 26/12. Compras depois dessa data
+> entram na fatura seguinte.
+
+E quando fecha, avisa até o dia do vencimento:
 
 > **Fatura do Nubank fechada** em 20/12. Vence 28/12, em 6 dias.
 
 Passado o vencimento o aviso some, porque o sistema não sabe se foi pago —
 e insistir seria afirmar o que não se sabe. Cartão desativado não avisa:
 é para isso que desativar existe, em vez de apagar o cadastro.
+
+#### Por que os dois avisos não têm a mesma cor
+
+O âmbar é reservado para o que cobra uma ação com prazo: fatura a pagar, mês
+travado. O aviso antecipado não cobra nada — ele informa de que lado do
+fechamento a próxima compra vai cair. Pintar os dois de âmbar faria o urgente
+desaparecer no meio do informativo, então o antecipado é neutro.
+
+Um cartão rende um aviso só. Quando os dois valem ao mesmo tempo — o que
+acontece quando o vencimento cai perto do fechamento seguinte — o pagamento
+ganha, porque é o que tem prazo.
+
+Três dias, e não uma semana, porque a decisão que o aviso apoia é de poucos
+dias. Com sete ele ficaria no painel um quarto do mês e viraria paisagem.
 
 ### Por que o ciclo é calculado, não guardado
 

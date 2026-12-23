@@ -65,6 +65,24 @@ final class CicloDeFatura
         );
     }
 
+    /**
+     * Falta pouco para fechar, e ainda não fechou.
+     *
+     * O `!$this->fechada` não é redundante. Entre o fechamento e o vencimento o
+     * cartão já tem uma fatura esperando pagamento, e essa cobra uma ação com
+     * data — avisar ali que a *próxima* fecha logo seria empurrar o aviso que
+     * importa para baixo. Quando as duas coisas valem ao mesmo tempo, pagar
+     * ganha.
+     *
+     * `diasAteFechar` nunca é zero: no dia do fechamento a fatura já conta como
+     * fechada, e o próximo fechamento é o do mês seguinte. Então "fecha hoje" é
+     * assunto de `fechada`, não daqui.
+     */
+    public function prestesAFechar(int $dias): bool
+    {
+        return !$this->fechada && $this->diasAteFechar <= $dias;
+    }
+
     /** O dia pedido dentro do mês desta data, sem nunca transbordar para o mês seguinte. */
     private static function diaDoMes(DateTimeImmutable $referencia, int $dia): DateTimeImmutable
     {

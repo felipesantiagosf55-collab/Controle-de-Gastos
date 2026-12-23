@@ -17,6 +17,15 @@ use App\Services\FechamentoMensalService;
 
 final class DashboardController
 {
+    /**
+     * Com quantos dias de antecedência avisar que a fatura vai fechar.
+     *
+     * Três porque o aviso serve para decidir de que lado do fechamento uma
+     * compra cai, e isso é decisão de poucos dias. Uma semana transformaria o
+     * aviso em paisagem: ele ficaria no dashboard um quarto do mês.
+     */
+    private const AVISA_DIAS_ANTES = 3;
+
     public function __construct(
         private readonly DashboardService $dashboard,
         private readonly FechamentoMensalService $closing,
@@ -47,21 +56,22 @@ final class DashboardController
             'evolucao' => $this->relatorios->evolucaoMensal($userId, 6),
             'csrf' => Csrf::token(),
             'userName' => $_SESSION['user_name'] ?? '',
-            'faturasFechadas' => $this->faturasFechadas($userId),
+            'avisosDeFatura' => $this->avisosDeFatura($userId),
         ]);
     }
 
     /**
-     * Cartões ativos cuja fatura já fechou e ainda não passou do vencimento.
+     * Cartões ativos que pedem atenção: a fatura fechou e espera pagamento, ou
+     * está a poucos dias de fechar.
      *
      * Cartão desativado não entra: desativar existe justamente para calar o
      * aviso de um cartão que o usuário não usa mais, sem apagar o cadastro.
      *
-     * @return list<array{nome: string, ciclo: CicloDeFatura}>
+     * @return list<array{nome: string, ciclo: CicloDeFatura, fechada: bool}>
      */
-    private function faturasFechadas(int $userId): array
+    private function avisosDeFatura(int $userId): array
     {
-        $fechadas = [];
+        $avisos = [];
 
         foreach ($this->cartoes->doUsuario($userId, false) as $cartao) {
             $ciclo = CicloDeFatura::de(
@@ -69,11 +79,14 @@ final class DashboardController
                 (int) $cartao['dia_vencimento']
             );
 
+            // Um cartão rende um aviso só. Qual deles, prestesAFechar() decide.
             if ($ciclo->fechada) {
-                $fechadas[] = ['nome' => (string) $cartao['nome'], 'ciclo' => $ciclo];
+                $avisos[] = ['nome' => (string) $cartao['nome'], 'ciclo' => $ciclo, 'fechada' => true];
+            } elseif ($ciclo->prestesAFechar(self::AVISA_DIAS_ANTES)) {
+                $avisos[] = ['nome' => (string) $cartao['nome'], 'ciclo' => $ciclo, 'fechada' => false];
             }
         }
 
-        return $fechadas;
+        return $avisos;
     }
 }

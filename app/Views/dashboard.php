@@ -14,7 +14,7 @@ use App\Core\Paleta;
  * @var array<int, array{nome: string, cor: string, total: float}> $porCategoria
  * @var array<int, array{mes: string, renda: float, gastos: float}> $evolucao
  * @var string $csrf
- * @var array<int, array{nome: string, ciclo: \App\Core\CicloDeFatura}> $faturasFechadas
+ * @var array<int, array{nome: string, ciclo: \App\Core\CicloDeFatura, fechada: bool}> $avisosDeFatura
  */
 
 $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -28,7 +28,7 @@ $categoriasVariaveis = $categoriasVariaveis ?? [];
 $porCategoria = $porCategoria ?? [];
 $evolucao = $evolucao ?? [];
 $csrf = $csrf ?? '';
-$faturasFechadas = $faturasFechadas ?? [];
+$avisosDeFatura = $avisosDeFatura ?? [];
 
 // Os dois baldes vêm do TIPO da categoria no banco, não de um nome cravado no
 // código: é isso que faz uma categoria nova cair no lugar certo.
@@ -126,16 +126,27 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
         <p class="aviso">Este mês já foi fechado no histórico e não aceita mais alterações.</p>
     <?php endif; ?>
 
-    <?php foreach ($faturasFechadas as $fatura): ?>
-        <?php $ciclo = $fatura['ciclo']; $dias = $ciclo->diasAteVencer; ?>
-        <p class="aviso aviso-fatura">
-            <strong>Fatura do <?= $e($fatura['nome']) ?> fechada</strong>
-            em <?= $e($ciclo->fechamento->format('d/m')) ?>.
-            <?= $dias === 0
-                    ? 'Vence hoje.'
-                    : 'Vence ' . $e($ciclo->vencimento->format('d/m'))
-                      . ($dias === 1 ? ', amanhã.' : ', em ' . $dias . ' dias.') ?>
-        </p>
+    <?php foreach ($avisosDeFatura as $fatura): ?>
+        <?php $ciclo = $fatura['ciclo']; ?>
+        <?php if ($fatura['fechada']): ?>
+            <?php $dias = $ciclo->diasAteVencer; ?>
+            <p class="aviso aviso-fatura">
+                <strong>Fatura do <?= $e($fatura['nome']) ?> fechada</strong>
+                em <?= $e($ciclo->fechamento->format('d/m')) ?>.
+                <?= $dias === 0
+                        ? 'Vence hoje.'
+                        : 'Vence ' . $e($ciclo->vencimento->format('d/m'))
+                          . ($dias === 1 ? ', amanhã.' : ', em ' . $dias . ' dias.') ?>
+            </p>
+        <?php else: ?>
+            <?php $dias = $ciclo->diasAteFechar; ?>
+            <p class="aviso aviso-fatura aviso-previa">
+                <strong>Fatura do <?= $e($fatura['nome']) ?>
+                    fecha <?= $dias === 1 ? 'amanhã' : 'em ' . $dias . ' dias' ?></strong>,
+                em <?= $e($ciclo->proximoFechamento->format('d/m')) ?>.
+                Compras depois dessa data entram na fatura seguinte.
+            </p>
+        <?php endif; ?>
     <?php endforeach; ?>
 
     <?php $semNada = $rendaAtual <= 0 && $totalGasto <= 0; ?>
