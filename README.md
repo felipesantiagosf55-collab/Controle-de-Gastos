@@ -725,3 +725,35 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
 - Redirecionamentos de "voltar" usam apenas o caminho do `Referer`, nunca a URL completa — não há como forjar um redirect para fora do site
 - Upload de avatar validado por MIME **e** por decodificação real da imagem; a pasta de uploads não executa PHP
 - `/migrate.php` exige um token de 32+ caracteres e nunca sobrescreve a senha de um usuário existente
+- Três cabeçalhos de segurança em toda resposta (ver abaixo)
+
+### Os três cabeçalhos, e os dois que ficaram de fora
+
+`App\Core\CabecalhosDeSeguranca` manda, em toda resposta do app:
+
+| Cabeçalho | Valor | Por quê |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | O navegador respeita o `Content-Type` declarado em vez de adivinhar pelo conteúdo. Importa porque a pasta de uploads recebe arquivo de usuário: sem isso, um "JPEG" com HTML dentro pode virar página e rodar script na origem do app. |
+| `X-Frame-Options` | `DENY` | Contra clickjacking. `DENY` e não `SAMEORIGIN` porque o app não se coloca em iframe em lugar nenhum — permitir o mesmo domínio seria deixar aberta uma porta que ninguém usa. |
+| `Referrer-Policy` | `same-origin` | Nenhuma URL daqui sai no `Referer` de requisição para fora. As URLs carregam contexto financeiro, e `same-origin` é viável porque o app não tem link externo nenhum. |
+
+O mesmo trio está em `public/.htaccess`, e não é redundância: CSS, fontes e as
+fotos enviadas são servidos pelo Apache direto, sem passar pelo PHP. Onde
+`mod_headers` não existe o bloco é ignorado e as respostas do app seguem
+protegidas pelo PHP — a proteção degrada, não some.
+
+Lá o diretivo é `setifempty`, não `set`. `Header always set` não enxerga o
+cabeçalho que o PHP já mandou: ele acrescenta em vez de substituir, e a resposta
+sai com cada cabeçalho duplicado. Com `setifempty` o Apache só preenche o que
+falta.
+
+**Content-Security-Policy ficou de fora de propósito.** O app tem `<script>`
+inline no header e no footer, então uma CSP honesta exigiria nonce por
+requisição. Uma CSP frouxa o bastante para aceitar inline (`unsafe-inline`) não
+protege contra quase nada e ainda dá a impressão de proteger — pior do que não
+ter. Quando os scripts saírem para arquivo, vale a pena.
+
+**Strict-Transport-Security também ficou de fora.** Ele diz ao navegador para
+nunca mais usar HTTP neste domínio, e isso não se desfaz pelo servidor. Num app
+que roda em `http://localhost` e numa hospedagem gratuita, é fácil se trancar do
+lado de fora.
