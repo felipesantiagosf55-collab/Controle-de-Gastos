@@ -1,0 +1,27 @@
+# Front controller: tudo que não for arquivo ou diretório real vai para index.php.
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]
+
+# Nenhum arquivo oculto (.env, .git, .htaccess...) deve ser servido.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Sem listagem de diretório.
+Options -Indexes
+
+# Os mesmos cabeçalhos que o PHP manda, para o que o PHP não alcança: CSS,
+# fontes e as fotos enviadas são servidos pelo Apache direto e sairiam sem
+# cabeçalho nenhum. Onde mod_headers não existe o bloco é ignorado e as
+# respostas do app seguem protegidas pelo PHP — a proteção degrada, não some.
+#
+# setifempty, e não set: o PHP já mandou os seus, e "Header always set" não
+# enxerga esses — ele acrescenta em vez de substituir, e a resposta sai com o
+# cabeçalho duplicado. Com setifempty o Apache só preenche o que falta.
+<IfModule mod_headers.c>
+    Header setifempty X-Content-Type-Options "nosniff"
+    Header setifempty X-Frame-Options "DENY"
+    Header setifempty Referrer-Policy "same-origin"
+</IfModule>

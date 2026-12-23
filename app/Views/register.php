@@ -4,20 +4,14 @@ require __DIR__ . '/partials/header.php';
 
 $escapar = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $csrf = $csrf ?? '';
-$erros = $erros ?? [];
 $old = $old ?? [];
 ?>
-<main class="container login">
-    <h1>Meus Gastos</h1>
-    <h2>Criar conta</h2>
+<main class="entrada">
+    <p class="marca">Meus Gastos</p>
+    <p class="marca-nota">Para onde o seu dinheiro foi este mês.</p>
 
-    <?php if (!empty($erros)): ?>
-        <ul class="erro" role="alert">
-            <?php foreach ($erros as $erro): ?>
-                <li><?= $escapar($erro) ?></li>
-            <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
+    <div class="login">
+        <h1>Criar conta</h1>
 
     <form method="post" action="/registrar">
         <input type="hidden" name="_csrf" value="<?= $escapar($csrf) ?>">
@@ -37,5 +31,6 @@ $old = $old ?? [];
     </form>
 
     <p><a href="/login">Já tenho conta, entrar</a></p>
+    </div>
 </main>
 <?php require __DIR__ . '/partials/footer.php'; ?>

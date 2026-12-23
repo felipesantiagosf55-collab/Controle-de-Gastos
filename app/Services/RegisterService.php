@@ -4,10 +4,14 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Contracts\UserRepositoryInterface;
+use App\Seeders\CategoriaSeeder;
 
 final class RegisterService
 {
-    public function __construct(private readonly UserRepositoryInterface $users) {}
+    public function __construct(
+        private readonly UserRepositoryInterface $users,
+        private readonly CategoriaSeeder $categorias
+    ) {}
 
     /**
      * @return string[] lista de erros de validação (vazia se estiver tudo certo)
@@ -40,6 +44,11 @@ final class RegisterService
     public function register(string $nome, string $email, string $senha): int
     {
         $hash = password_hash($senha, PASSWORD_DEFAULT);
-        return $this->users->create(trim($nome), trim($email), $hash);
+        $userId = $this->users->create(trim($nome), trim($email), $hash);
+
+        // Conta nova já nasce com um conjunto de categorias utilizável.
+        $this->categorias->run($userId);
+
+        return $userId;
     }
 }

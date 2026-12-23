@@ -20,7 +20,9 @@ Aplicação web para controle financeiro pessoal: cada usuário cria sua própri
 - **Multiusuário**: cada pessoa cria sua própria conta (nome, e-mail e senha) e só enxerga os próprios lançamentos — todas as tabelas são isoladas por `usuario_id`.
 - **Autenticação segura**: login por e-mail (único no banco), senha com `password_hash`/`password_verify`, proteção CSRF em todos os formulários e **bloqueio automático de 15 minutos após 5 tentativas erradas** de login.
 - **Foto de perfil**: upload de avatar (JPG, PNG ou WEBP, até 2 MB) direto pela barra lateral.
-- **Dashboard mensal**: saldo do mês, renda vigente, lançamentos fixos e variáveis lado a lado.
+- **Categorias próprias**: cada conta tem suas categorias, com nome e cor, divididas em despesa fixa, gasto variável e receita. Uma conta nova já nasce com um conjunto utilizável (Moradia, Mercado, Transporte, Saúde, Lazer…). Categoria com lançamentos não pode ser excluída — só arquivada, para não reescrever o histórico.
+- **Gráficos**: gasto por categoria no mês, em barras ordenadas da maior para a menor, e renda x gastos dos últimos seis meses, em colunas agrupadas. São SVG gerados no servidor: sem CDN, sem JavaScript e funcionam offline.
+- **Dashboard mensal**: saldo do mês, renda vigente, lançamentos fixos e variáveis, agrupados pelo tipo da categoria.
 - **Gastos variáveis**: lançamento rápido por descrição, categoria, valor e data.
 - **Despesas fixas recorrentes**: cadastro com dia de vencimento; todo mês a aplicação gera automaticamente o lançamento correspondente (sem duplicar). Editar ou excluir uma despesa fixa também atualiza/remove o lançamento já gerado no mês corrente — meses passados, já fechados no histórico, não são alterados.
 - **Renda**: controle da renda vigente, usada no cálculo do saldo e no fechamento mensal.
@@ -48,22 +50,643 @@ app/
 └── Views/           Templates HTML (PHP puro)
     └── partials/    header, footer e sidebar reutilizados entre as telas
 
-css/                 Estilos públicos
-public/              Front controller (index.php) e script de migração
+public/              ÚNICA pasta exposta na web (document root)
+├── index.php        Front controller
+├── migrate.php      Script de migração (protegido por token)
+├── css/             Estilos
+├── fonts/           IBM Plex Sans e Mono (hospedadas aqui, sem CDN)
+└── uploads/avatars/ Fotos de perfil enviadas pelos usuários
 docs/screenshots/    Imagens usadas neste README
 ```
 
-`public/index.php` é o front controller — concentra as rotas e monta as dependências (repositórios, serviços e controllers). O `index.php` da raiz apenas delega para `public/index.php`, mantendo compatibilidade com hospedagens que apontam o document root para a raiz do projeto.
+`public/index.php` é o front controller — concentra as rotas e monta as dependências (repositórios, serviços e controllers).
+
+> **O document root do servidor precisa apontar para `public/`, nunca para a raiz do projeto.**
+> Fora de `public/` ficam o `.env`, o `.git/`, o código em `app/` e as migrações SQL. Se o servidor
+> for apontado para a raiz, todo esse conteúdo passa a ser baixável pelo navegador — inclusive as
+> credenciais do banco. O `.htaccess` da raiz nega todo acesso como rede de proteção, mas o servidor
+> embutido do PHP (`php -S`) ignora `.htaccess`: com ele, use sempre `-t public`.
+
+## Fuso horário
+
+`APP_TIMEZONE` no `.env` define o fuso da aplicação. O padrão é
+`America/Sao_Paulo`, e um valor inválido cai nele com um aviso no log em vez de
+derrubar o app.
+
+Não é preciosismo. Sem isso o PHP usa o fuso do `php.ini`, que no XAMPP vem
+`Europe/Berlin` e numa hospedagem costuma vir UTC — nenhum dos dois onde o
+usuário está. Berlim está 4 horas à frente de São Paulo, então **a partir das
+20h o PHP já virou o dia**:
+
+- o campo Data do formulário de gasto nasce com a data de amanhã;
+- no último dia do mês, à noite, o painel pula para o mês seguinte;
+- o fechamento mensal pode fechar um dia antes;
+- o aviso de fatura chega um dia adiantado.
+
+O banco é o outro lado do mesmo problema. `data_competencia` vem do PHP e
+`criado_em` vem do `CURRENT_TIMESTAMP` do MySQL, que tem o fuso **do servidor de
+banco** — numa hospedagem, quase nunca o mesmo. Por isso `Database::connection()`
+roda um `SET time_zone` com o deslocamento atual do PHP, e o banco de teste faz
+o mesmo, pelo mesmo motivo que fixa o `sql_mode`.
+
+O deslocamento vai no formato numérico (`-03:00`) e não como nome de fuso:
+`SET time_zone = 'America/Sao_Paulo'` exige as tabelas de fuso carregadas no
+servidor, o que boa parte das instalações não tem.
+
+Quem acrescentar um ponto de entrada em `public/` precisa chamar
+`Relogio::aplicar()` nele. Há teste que cobra isso — esquecer reintroduziria o
+bug só naquele caminho, e ninguém perceberia até alguém lançar um gasto tarde
+da noite por ali.
+
+
+## Desenvolvimento
+
+O **runtime não tem dependência nenhuma**: o autoloader é próprio e a aplicação
+sobe no XAMPP sem `composer install`. O Composer existe só para as ferramentas
+de desenvolvimento.
+
+```bash
+composer install     # só para rodar testes e análise estática
+composer test        # PHPUnit
+composer stan        # PHPStan, nível 7
+composer check       # os dois
+```
+
+Os testes se dividem em dois grupos:
+
+- `tests/Unit` — lógica pura, roda em qualquer lugar: o parser de dinheiro, o
+  roteador, a paleta e a geração dos SVG.
+- `tests/Integration` — precisa do MySQL. Usa um banco **separado**,
+  `<DB_NAME>_test`, recriado do zero a partir das migrações a cada execução;
+  nunca toca o banco da aplicação. Sem MySQL no ambiente, cada teste se marca
+  como *skipped* em vez de falhar.
+
+### Integração contínua
+
+`.github/workflows/testes.yml` roda lint, PHPStan e PHPUnit a cada push e pull
+request, em PHP 8.2 e 8.3. O banco dos testes de integração é um serviço
+MariaDB — e não MySQL, porque MariaDB é o que vem no XAMPP: o CI testa o mesmo
+banco que a aplicação usa de verdade.
+
+Em CI não existe `.env`, então `BancoDeTeste` também lê variáveis de ambiente,
+e elas ganham do arquivo quando as duas existem.
+
+#### Modo estrito no banco de teste
+
+O MariaDB do XAMPP roda sem `STRICT_TRANS_TABLES`; o do CI e o da hospedagem
+rodam com ele. A diferença não é cosmética: um valor fora de um `ENUM` é aviso
+num lado e exceção no outro, então um teste podia passar na máquina e quebrar
+depois de subir — foi exatamente o que aconteceu na primeira execução do CI,
+com sete erros 1265 que aqui não apareciam.
+
+Por isso `BancoDeTeste` fixa o `sql_mode` estrito ao abrir a conexão. Vale a
+pena mesmo com o código da aplicação correto: sem isso o Windows volta a
+esconder esse tipo de erro até produção.
+
+#### Como uma falha chega até aqui
+
+O log do Actions é privado num repositório privado, mas as anotações são
+públicas. O PHPUnit grava um JUnit e um passo o transforma em anotações com
+arquivo, linha, teste e mensagem — a falha aparece na própria linha do código
+no pull request, sem precisar abrir o log.
+
+Há também um passo que conecta no banco antes dos testes. Sem ele o CI consegue
+ficar verde sem testar quase nada: quando o banco não sobe, os testes de
+integração se pulam sozinhos e a suíte ainda sai com código 0.
+
+## Interface
+
+Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
+
+- **Cor pertence ao dado.** A interface é monocromática de propósito: botão, link e
+  navegação são tinta sobre papel. As oito cores da paleta só aparecem nos gráficos e
+  nas bolinhas de categoria, onde significam alguma coisa. É o que faz as categorias
+  saltarem — nada em volta disputa com elas.
+- **Todo valor em dinheiro usa a mesma régua:** IBM Plex Mono, `tabular-nums`,
+  alinhado à direita. É isso que faz a vírgula decimal cair na mesma coluna numa
+  lista de lançamentos. Vale também para os rótulos dentro dos SVG.
+- **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
+  clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
+
+### Mensagem que some e aviso que fica
+
+Há dois tipos de recado na tela, e eles não se parecem porque não são a mesma coisa.
+
+**Evento** é a mensagem de uma ação: "Gasto adicionado", "Categoria criada". Aconteceu
+uma vez e não descreve o estado da tela. Vira *toast*: uma pílula escura que entra pela
+direita, conta o tempo numa barra fina e sai sozinha. Dá para arrastar para o lado ou
+fechar no ×.
+
+**Estado** é o aviso de fatura: "fecha em 3 dias" continua verdade no próximo
+carregamento, e por isso fica no fluxo da página. Um toast aqui seria perda de
+informação — sumiria em quatro segundos e voltaria a aparecer a cada visita.
+
+#### O pavio é o cronômetro
+
+A barra que queima não acompanha um `setTimeout`: ela **é** a contagem. Quem dispensa o
+toast é o `animationend` dela. Por isso pausar a animação no hover, uma linha de CSS,
+pausa a contagem de verdade — sem o risco clássico de a barra parar enquanto um timer
+invisível segue correndo e fecha o aviso na cara de quem estava lendo.
+
+#### Erro não some sozinho
+
+Sucesso tem pavio e vai embora; erro não tem e fica até alguém fechar. "Senha incorreta"
+que evapora em quatro segundos é um erro que o usuário pode nunca ter lido — e ele é
+justamente quem precisava de tempo. Por isso o erro usa `role="alert"` e o sucesso usa
+`role="status"`: um interrompe o leitor de tela, o outro espera a vez.
+
+#### Fundo escuro mesmo no tema claro
+
+O toast flutua por cima da página e precisa se separar dela. O preto usado é o mesmo
+`--carta` do tema escuro, então sai da paleta do projeto e não de um `#000` qualquer.
+No tema escuro, em que inverter deixaria um retângulo branco gritando na tela, ele sobe
+um degrau de luminosidade em vez de inverter.
+
+As fontes ficam em `public/fonts/` e são servidas pelo próprio app: ele roda offline
+no XAMPP e não deveria depender de CDN para ter a própria cara.
+
+## Cartões
+
+Um cartão aqui é só um calendário: nome, dia em que fecha e dia em que vence.
+Número, bandeira e limite não são pedidos — nada disso é necessário para
+responder "a fatura já fechou?", e o que não é guardado não vaza.
+
+Três dias antes de fechar, o painel avisa:
+
+> **Fatura do Nubank fecha em 3 dias**, em 26/12. Compras depois dessa data
+> entram na fatura seguinte.
+
+E quando fecha, avisa até o dia do vencimento:
+
+> **Fatura do Nubank fechada** em 20/12. Vence 28/12, em 6 dias.
+
+Passado o vencimento o aviso some, porque o sistema não sabe se foi pago —
+e insistir seria afirmar o que não se sabe. Cartão desativado não avisa:
+é para isso que desativar existe, em vez de apagar o cadastro.
+
+#### Por que os dois avisos não têm a mesma cor
+
+O âmbar é reservado para o que cobra uma ação com prazo: fatura a pagar, mês
+travado. O aviso antecipado não cobra nada — ele informa de que lado do
+fechamento a próxima compra vai cair. Pintar os dois de âmbar faria o urgente
+desaparecer no meio do informativo, então o antecipado é neutro.
+
+Um cartão rende um aviso só. Quando os dois valem ao mesmo tempo — o que
+acontece quando o vencimento cai perto do fechamento seguinte — o pagamento
+ganha, porque é o que tem prazo.
+
+Três dias, e não uma semana, porque a decisão que o aviso apoia é de poucos
+dias. Com sete ele ficaria no painel um quarto do mês e viraria paisagem.
+
+### Por que o ciclo é calculado, não guardado
+
+Uma data de fechamento gravada no banco nasce velha: no mês seguinte ela está
+errada. O que se guarda é o **dia do mês**; a data de cada ciclo sai de
+`App\Core\CicloDeFatura`, que não toca no banco e por isso é testável sozinho.
+
+A conta tem mais armadilha do que parece, e cada uma virou teste:
+
+- **Nem todo mês tem o dia 31.** Um cartão que fecha dia 31 fecha dia 28 em
+  fevereiro, 29 em ano bissexto, 30 em abril.
+- **Subtrair um mês não funciona.** `31/03` menos um mês dá `03/03` no PHP, não
+  `28/02`. Todo salto de mês passa pelo primeiro dia do mês e só então escolhe
+  o dia, limitado ao último daquele mês.
+- **O vencimento pode cair no mês seguinte.** Fecha dia 28 e vence dia 5: o
+  vencimento é 05 do mês que vem, não do mês do fechamento.
+- **A hora do dia não entra na conta.** Com ela, "hoje é o dia do fechamento"
+  seria falso durante as 24 horas do próprio dia.
+
+Os valores foram conferidos contra uma fatura real: fechamento 05/12/2026,
+vencimento 10/12/2026 e próximo fechamento 05/01/2027 — os três batem.
+
+O banco também segura a faixa, com `CHECK (dia BETWEEN 1 AND 31)` nas duas
+colunas: um dia inválido vindo por outro caminho viraria data errada silenciosa.
+
+## Calendário das faturas
+
+O site não consegue te procurar. A hospedagem não tem cron, `mail()` é bloqueada
+e serviços externos de cron esbarram no desafio JavaScript — e-mail e Web Push
+falham no *gatilho*, não no envio. O calendário inverte a direção: em vez de o
+site procurar você, o seu celular vem buscar o arquivo sozinho, de tempos em
+tempos, e quem toca o alarme é o sistema operacional. É a única forma de o app
+avisar com o site fechado.
+
+Em **Perfil → Calendário das faturas** você gera um link e assina ele na agenda
+do celular. Para cada cartão ativo saem, por 12 meses:
+
+- o **fechamento**, com alarme 3 dias antes — o mesmo prazo do aviso do painel;
+- o **vencimento**, sem alarme, só para a data aparecer na agenda.
+
+### O link é a senha
+
+Um app de calendário não faz login: ele busca uma URL. Então o token na URL é a
+credencial inteira, como nos feeds privados do Google Calendar. Daí as decisões
+em volta dele:
+
+- 32 bytes aleatórios (64 hex). A URL pode acabar num histórico, num print, num
+  log de proxy; o custo de ser longa é zero.
+- **Só existe se você pedir.** Gerar para todo mundo criaria uma URL secreta
+  válida que ninguém sabe que existe — pior do que não ter.
+- Revogável, e revogar invalida na hora. Gerar um novo derruba o anterior.
+- **O feed não leva valor nenhum.** Nome do cartão e datas, só. Quem pegar o
+  link descobre que existe um cartão chamado "Nubank" que fecha dia 26 — não
+  quanto se gastou, nem em quê. O estrago possível é pequeno de propósito.
+
+O token fica em claro no banco, e não com hash como as senhas. É escolha: com
+hash, a URL apareceria uma única vez e não teria como ser recuperada para um
+segundo aparelho. Como o feed não expõe valores, a usabilidade ganha.
+
+### Por que não `RRULE`
+
+A tentação é descrever "fecha todo dia 31" com uma regra de repetição. É uma
+armadilha: `RRULE;BYMONTHDAY=31` **pula** os meses que não têm dia 31 em vez de
+encurtar para o último dia. Fevereiro, abril, junho, setembro e novembro
+simplesmente não apareceriam.
+
+Por isso cada data é gerada explicitamente, por `CicloDeFatura::proximosCiclos()`,
+e passa pelo mesmo encurtamento de mês que o resto do app usa. Um cartão que
+fecha dia 31 rende 31/01, **28/02**, 31/03, **30/04** — doze meses, nenhum
+pulado. Há teste para isso.
+
+### As três armadilhas do formato
+
+`App\Core\Ics` escreve o arquivo à mão — o runtime não tem dependência nenhuma,
+e o pedaço do formato que o app precisa é pequeno. O que não é pequeno é a
+chance de errar:
+
+1. **As linhas terminam em CRLF.** Só `\n` faz o leitor recusar o arquivo
+   inteiro, sem dizer por quê.
+2. **Linha acima de 75 octetos dobra**, e a continuação começa com um espaço. O
+   limite é em *octetos*: "ã" ocupa dois, e dobrar no meio de um deles entrega
+   bytes inválidos. Por isso o corte usa `mb_strcut`, não `substr`.
+3. **Vírgula, ponto e vírgula, barra invertida e quebra de linha precisam de
+   escape.** Um cartão chamado `Nubank, azul` sem isso vira dois campos.
+
+Cada uma tem teste, e o feed gerado foi validado com um parser iCalendar de
+verdade — não só lido na tela.
+
+O mesmo evento sai idêntico em duas buscas seguidas (`UID` estável, `DTSTAMP`
+fixo na data do evento). Sem isso, cada atualização do feed empilharia uma cópia
+nova de tudo no seu calendário.
+
+## Importar extrato
+
+Lê o CSV que o banco exporta e lança os gastos. **Em dois passos: analisar e
+confirmar.** A primeira tela mostra o que entraria; nada é gravado até você
+conferir e clicar.
+
+Isso não é cerimônia. Importação de arquivo erra calada — valor grudado no
+estabelecimento errado parece plausível e ninguém percebe meses depois. A
+conferência humana é parte do desenho.
+
+Entre os dois passos as linhas ficam **na sessão, não no formulário**: o que se
+grava é o que foi lido do arquivo, não o que o navegador devolveu. Do formulário
+vêm só as escolhas — quais linhas e em que categoria. E `confirmar()` refaz a
+análise antes de gravar, porque entre ver a tela e clicar o mês pode ter fechado.
+
+O arquivo nunca é guardado: é lido da pasta temporária e descartado. Um extrato
+no disco é passivo sem contrapartida.
+
+### O que cada linha vira
+
+| Situação | O que acontece |
+|---|---|
+| **Novo** | entra, na categoria que você escolher |
+| **Já lançado** | fica de fora — reenviar o mesmo arquivo não duplica |
+| **Mês fechado** | fica de fora, pela mesma regra do resto do sistema |
+| **Pagamento** | fica de fora: valor negativo é o pagamento da fatura, não gasto |
+
+O pagamento é o caso que mais engana. Ele vem como `"- 340,34"`, e lançá-lo
+contaria o dinheiro duas vezes — uma na compra, outra no pagamento dela.
+`Entrada::dinheiro()` devolve `null` para negativo, então ler o extrato com ela
+perderia a linha sem avisar; é por isso que `ExtratoCsv` lê o valor por conta
+própria e separa sinal de grandeza.
+
+A duplicata é reconhecida por `data|descrição|valor` do que já existe no período.
+Comparar com `FORMAT(valor, 2)` não serviria: ela escreve `1,008.23`, com
+separador de milhar, e nenhum valor acima de mil casaria.
+
+### Formatos aceitos
+
+Não há padrão entre bancos, então `App\Core\ExtratoCsv` lida com o que aparece:
+cabeçalho em português ou inglês, vírgula ou ponto-e-vírgula separando colunas,
+vírgula decimal, BOM do Excel, arquivo em Latin-1 e data em `AAAA-MM-DD` ou
+`DD/MM/AAAA`. Linha ruim é pulada e relatada com o número da linha, em vez de
+derrubar o arquivo inteiro.
+
+Uma sutileza: `createFromFormat` aceita `31/02` e devolve `03/03` calado. A data
+só é aceita se, convertida de volta a texto, continuar igual à original.
+
+A fatura em PDF também é lida; a seção abaixo conta como.
+
+## Ler a fatura em PDF
+
+O mesmo `/importar` aceita a fatura do cartão em PDF. Ela passa pela mesma tela
+de revisão e pela mesma gravação do CSV: muda só quem lê os bytes.
+
+**Sem biblioteca nova.** O projeto continua com zero dependências de runtime.
+Foi uma decisão medida, não teimosia: o trabalho que uma biblioteca de PDF faria
+é extrair texto com coordenadas, e o parser do layout da fatura seria nosso de
+qualquer jeito. Uma sonda no arquivo real mostrou que PHP puro dá conta — 6.694
+caracteres, nenhum sem decodificar. A alternativa pesava LGPL num projeto MIT,
+estava em "manutenção limitada", e neste PDF cinco dos sete `/ToUnicode` vêm
+vazios, então ela também não teria o mapa pronto.
+
+### A conferência que torna isso aceitável
+
+A fatura imprime o próprio total. `ExtratoPdf` soma o que leu e compara. **Não
+batendo, nada é importado.** Sem essa trava, um erro de layout entraria como um
+número plausível e ninguém conferiria de novo; com ela, ou está certo ou falha
+alto.
+
+A trava já pegou um erro de verdade durante o desenvolvimento: a fatura traz
+dois "Total" — o dos lançamentos (R$ 1.008,23) e, páginas adiante, o de
+lançamentos futuros (R$ 8.669,07). Pegar o último fazia a conferência recusar
+uma fatura perfeitamente legível. Vale o primeiro depois das transações.
+
+### Em que mês o gasto entra
+
+Todas as linhas entram na **data de vencimento da fatura**, não na data da
+compra. Uma fatura de dezembro traz compras de abril, agosto e setembro — são
+parcelas. Lançar cada uma no mês da compra espalharia uma fatura por oito meses,
+a maioria já fechada, e não responderia a pergunta que importa: quanto esta
+fatura custa. O número da parcela vai para a descrição
+(`MERCADOLIVRE*ASUS (parcela 8/21)`), para a linha continuar dizendo a verdade.
+
+Essa escolha dissolve um segundo problema de graça: as datas das compras vêm sem
+ano, e adivinhar o ano de uma parcela 8 de 21 seria chute. O vencimento vem
+completo no cabeçalho.
+
+### Como o texto sai do PDF
+
+`App\Core\Pdf` faz o trabalho mecânico, em três etapas que valem conhecer:
+
+1. O arquivo é uma lista de objetos; os de conteúdo são streams comprimidos com
+   zlib, que o PHP já tem.
+2. O stream é uma sequência de operadores. Texto fica entre `BT` e `ET`,
+   posicionado por `Td`/`TD`/`Tm`.
+3. **O texto não são letras: são índices de glifo.** Quem traduz é o `/ToUnicode`
+   da fonte. É este passo que derruba a leitura ingênua — sem o CMap, o stream
+   devolve lixo que parece texto corrompido.
+
+Depois `Pdf` agrupa os pedaços por altura. É esse agrupamento que resolve o
+problema que condenaria a ideia inteira: ler o PDF por ordem de escrita entrega
+as colunas desencontradas e gruda o valor de uma compra no nome de outra.
+
+Um detalhe que quase custou caro: `mb_chr(0x30)` devolve `"0"`, que o PHP trata
+como falso. Escrito com `?:`, todo zero do documento virava `?` e R$ 1.008,23
+saía R$ 1.??8,23 sem erro nenhum. O teste `testOZeroNaoViraInterrogacao` existe
+para isso.
+
+### Limites
+
+O leitor foi escrito para o layout da fatura do Mercado Pago; outro banco
+provavelmente usa outro. Nesse caso ele recusa com explicação, e o caminho é o
+CSV. PDF protegido por senha e fatura escaneada (texto em imagem) não são lidos
+— a segunda precisaria de OCR.
+
+Os testes montam PDFs pequenos em `tests/Unit/PdfDeMentira.php` em vez de
+guardar uma fatura de exemplo: fatura é documento financeiro de alguém, e gerar
+o arquivo deixa escrever de propósito o caso difícil — total que não fecha,
+glifo sem mapa, stream comprimido.
+
+## Exportar lançamentos
+
+O sistema aprendeu a importar antes de saber exportar, e isso é uma dívida: um
+app de finanças que só aceita dados prende quem o usa.
+
+`/exportar` dá ao usuário o **CSV dos próprios lançamentos**, para abrir numa
+planilha e conferir. Sai no formato que o Excel em português espera — separador
+`;`, vírgula decimal e BOM, sem o qual ele come os acentos. Dá para filtrar por
+ano.
+
+Como esse formato é o mesmo que `ExtratoCsv` lê, **o arquivo exportado volta
+pelo `/importar`**. Serve para levar dados de uma instalação para outra sem
+mexer no banco. Tem teste fixando o ida-e-volta.
+
+### Injeção de fórmula
+
+É o motivo de `App\Core\Planilha` existir em vez de um `implode(';', ...)`.
+
+Uma célula que começa com `=`, `+`, `-` ou `@` é **executada como fórmula** ao
+abrir no Excel ou no Google Planilhas, não exibida como texto. Isso pesa mais
+aqui do que na maioria dos sistemas: as descrições vêm de extrato bancário e de
+fatura em PDF, texto que o usuário não escreveu nem revisou linha a linha. Um
+estabelecimento chamado `=HYPERLINK(...)` viraria link clicável na planilha de
+quem exportou.
+
+A defesa é prefixar com apóstrofo, que o Excel lê como "isto é texto". Número
+negativo escapa da regra: `-50` não é fórmula, e marcá-lo como texto estragaria
+a soma na planilha — que é justamente para o que ela serve.
+
+Baixar é `POST` com CSRF, não `GET`. Um GET que devolve todos os gastos da
+pessoa é um link, e não há motivo para deixar a porta encostada quando fechá-la
+custa um formulário.
+
+## Backup de todas as contas
+
+Coisa diferente da exportação acima, com outro dono e outro risco. A exportação
+é do usuário e só enxerga os próprios dados; o backup é de quem administra a
+instalação e enxerga tudo. Por isso ele **não fica na interface**: vive em
+`/backup.php?token=...`, com `BACKUP_TOKEN` do `.env` (mínimo de 32 caracteres,
+comparado com `hash_equals`).
+
+### Onde o arquivo fica
+
+Em `backups/`, **irmã de `public/`, não dentro dela** — não existe URL que
+chegue até lá. O nome leva sufixo aleatório e a pasta ganha um `.htaccess` que
+nega tudo, para o caso de um dia ser servida por configuração errada. `backups/`
+está no `.gitignore`: um commit desse arquivo é irreversível no histórico.
+
+A página **não entrega o arquivo**; ela grava e responde o que gravou. O token
+viaja na URL e fica no histórico do navegador e no log do servidor — para rodar
+a migração uma vez isso passa, para um arquivo com os dados de todo mundo,
+baixável por quem vir o log, não. Pegue por FTP ou pelo gerenciador de arquivos
+da hospedagem. Guarda os 5 mais recentes.
+
+### Sem hash de senha, de propósito
+
+Com o hash dentro, o arquivo deixa de ser "dados" e vira credencial: quem o
+pegasse levaria material para quebrar senhas offline. **O custo é real:
+restaurar recria os dados, não os logins** — as contas voltam sem senha
+utilizável.
+
+### Como ele roda sem cron
+
+A InfinityFree não tem cron no plano gratuito (existiu e foi desligado),
+serviços de cron externos esbarram na proteção deles, e não há shell, então
+`mysqldump` está fora. Em vez de agendador, `BACKUP_AUTOMATICO_DIAS` faz o
+backup **pegar carona**: quando alguém abre o painel e o último já passou do
+prazo, gera um antes de responder. Vazio ou `0` desliga — é o padrão, e o certo
+em desenvolvimento.
+
+Parece remendo e é melhor do que parece: **se ninguém usou o site, não há nada
+novo para guardar**. Um cron sobre dados parados só produziria cópias iguais. O
+que a carona não garante é o intervalo — duas semanas sem entrar e o backup tem
+duas semanas, mas também tem tudo, porque nada mudou.
+
+A geração nunca derruba a página: se falhar, a falha vai para o log e o painel
+responde normalmente.
+
+### No celular
+
+A barra lateral some e entra uma **barra de baixo**, flutuante e translúcida.
+Duas razões, nenhuma estética: dez destinos não cabem numa linha — viravam
+três fileiras de ícones sem rótulo — e o alto da tela é justamente onde o
+polegar não chega.
+
+A foto fica no alto da tela, como no desktop, e leva ao perfil. Ela rola com
+a página de propósito: fixa, custaria uma faixa permanente numa tela pequena,
+e o que precisa estar sempre ao alcance é a navegação — essa está embaixo.
+
+São quatro alvos de ~81×55px (Este mês, Histórico, Cartões, Mais); o resto
+mora na folha **Mais**, um `<dialog>` nativo. Nativo de propósito: ele prende
+o foco dentro, fecha no Escape e deixa o fundo inerte sem uma linha de JS
+para isso.
+
+O vidro é `backdrop-filter`, com o fundo tirado do `--carta` do tema — por
+isso ele acompanha claro e escuro em vez de ser um branco cravado. Onde
+`backdrop-filter` não existe, o fundo vira sólido: feio é melhor que
+ilegível. A inspiração veio do GlassSurface do React Bits, mas nada foi
+instalado — o projeto continua sem dependência de runtime.
+
+O item atual segue sendo o único bloco sólido, como na barra lateral; aqui o
+bloco fica só atrás do ícone, porque sólido no item inteiro apagaria o vidro.
+
+### Rolagem lateral
+
+Resolvida na raiz. `.app-shell` usa `align-items: flex-start` para alinhar ao
+topo enquanto é uma **linha**; virando **coluna** no celular, esse mesmo valor
+passou a reger a largura, e `.app-content` esticava até 586px numa tela de
+375. Todas as telas rolavam de lado por causa disso — não das tabelas nem do
+gráfico. Em coluna o certo é `stretch`.
+
+As caixas que rolam por dentro (`.tabela-wrapper`, `.grafico-rolagem`)
+ganharam `min-width: 0`: sem isso elas crescem até o tamanho do conteúdo e
+quem rola passa a ser a página.
+
+### Barra lateral
+
+Trilho estreito só de ícones (4,75rem), com a foto no topo. Abre de dois jeitos,
+e eles **não** são a mesma coisa:
+
+| | Como | O que faz com o espaço | Fica guardado? |
+|---|---|---|---|
+| **Espiar** | mouse parado em cima, 320 ms | o painel abre **por cima** do conteúdo | não |
+| **Fixar** | clique no `»` | a moldura cresce, o conteúdo **cede lugar** | sim |
+
+Por isso a barra é duas coisas: `.sidebar` é a moldura, que só reserva espaço na
+página, e `.trilho` é o painel, que desenha. Se espiar empurrasse o conteúdo,
+cada passada de mouse refluiria gráficos e tabelas embaixo do cursor.
+
+Fechar demora um pouco mais que abrir (240 ms contra 320): atravessar o menu a
+caminho de outra coisa não deve abrir nada, mas sair por um instante — passar
+pela borda, mirar um item — não deve fechar. Quem está fixado ignora o espiar.
+
+A foto acompanha: 2,75rem no trilho, 4,5rem com o menu aberto, sempre centrada.
+
+Os ícones são SVG inline, escritos à mão, no mesmo gabarito (24×24, traço 1.6).
+Não há CDN nem fonte de ícones de propósito: o app roda offline no XAMPP e não
+tem etapa de build. Inline eles herdam `currentColor` e seguem o tema sozinhos.
+
+`:focus-within` abre o painel também, senão quem anda de Tab nunca veria os
+rótulos. E eles não usam `display: none` quando o menu está fechado — vão para
+fora da tela com `clip-path`, então continuam existindo para o leitor de tela.
+
+Em telas estreitas o trilho vira barra horizontal: o painel volta ao fluxo, o `»`
+some e não há o que espiar, porque tudo já está à vista.
+
+Os itens são agrupados em três camadas por função — o que se consulta, o que se
+configura e a conta — separadas só por espaço e um fio.
+
+### Modo escuro
+
+Segue o sistema operacional por padrão, com um botão na barra lateral que
+sobrepõe a escolha e persiste em `localStorage`. O tema é aplicado por um script
+no `<head>`, antes da pintura, senão a página pisca no tema errado ao abrir.
+
+Não é o claro invertido: os oito matizes foram **re-escalonados** para a superfície
+escura e revalidados contra ela (banda de luminosidade, piso de croma, separação
+para daltonismo e contraste ≥ 3:1), e os textos foram medidos (≥ 4,5:1; rótulos ≥ 3:1).
+`Paleta::CATEGORICAS_ESCURAS` guarda o passo escuro de cada matiz claro.
+
+Os SVG são montados no servidor, que não sabe o tema de quem está olhando. Por isso
+`Paleta::corCss()` devolve `var(--c-azul, #257de0)` em vez de hex cravado, e quem
+troca o tom é a folha de estilo. Esse valor **sempre** sai das constantes da classe,
+nunca da string recebida — ele entra num atributo `style`, e ali não se injeta
+entrada de usuário.
+
+> Os tokens escuros aparecem **duas vezes** no CSS de propósito — uma sob
+> `prefers-color-scheme`, outra sob `[data-theme="dark"]`, porque CSS puro não tem como
+> reaproveitar o bloco. Mexeu num, mexa no outro; um teste do `PaletaTest` cobre a
+> parte PHP, e os dois blocos têm de manter a mesma lista de tokens.
+
+## Perfil
+
+`/perfil` reúne os dados da conta. A barra lateral leva até lá pelo avatar e pelo
+menu; antes, o avatar era um formulário de upload solto e **a foto era a única
+coisa da conta que dava para mudar**.
+
+O que exige a senha atual, e por quê:
+
+| Ação | Pede a senha? |
+|---|---|
+| Trocar o nome | não — é cosmético |
+| Trocar a foto / remover | não |
+| **Trocar o e-mail** | **sim** — é a credencial de entrada |
+| **Trocar a senha** | **sim** |
+| **Excluir a conta** | **sim**, mais a palavra `EXCLUIR` digitada |
+
+O e-mail pede senha porque é com ele que se entra: sem essa barreira, quem
+pegasse uma sessão aberta trocaria o login e trancaria o dono para fora. Depois de
+uma troca de senha bem-sucedida o identificador de sessão é regerado
+(`session_regenerate_id(true)`), então um identificador antigo deixa de valer,
+e o bloqueio por tentativas é zerado — quem provou a senha atual não deve seguir
+preso a um bloqueio velho.
+
+As regras vivem em `ProfileService`, que não toca sessão nem cabeçalho e devolve
+só a lista de erros. É o que permite testá-las sem servidor nem banco.
+
+### Excluir a conta
+
+Dois freios, porque travam erros diferentes: a **senha** prova que é o dono e não
+alguém numa sessão esquecida aberta; a **palavra digitada** prova que é
+intencional — senha se digita no automático, `EXCLUIR` não. Antes de perguntar, a
+tela mostra em números o que vai embora ("Some com 4 lançamentos, 1 despesa
+fixa…"), porque "tudo será apagado" é abstrato e `4 lançamentos` não é.
+
+> **A ordem da exclusão é obrigatória, não estilo.**
+> `usuarios` cascateia para as cinco tabelas filhas, mas `lancamentos.categoria_id`
+> e `despesas_fixas.categoria_id` apontam para `categorias` com `RESTRICT`. Um
+> `DELETE FROM usuarios` direto morre com o **erro 1451**: a cascata tenta apagar
+> as categorias enquanto ainda há linhas apontando para elas. Por isso
+> `PdoUserRepository::excluirConta()` apaga as filhas à mão primeiro, e só depois
+> as categorias e a conta — tudo numa transação, porque meia exclusão deixaria um
+> login abrindo um app vazio.
+
+`tests/Integration/ExclusaoDeContaTest.php` trava esse comportamento contra o
+MySQL de verdade, inclusive o `DELETE` ingênuo falhando e o rollback no meio do
+caminho. Um dublê em memória nunca pegaria um erro de ordem de chave estrangeira.
+
+O arquivo da foto só é apagado **depois** do commit: se a transação voltasse
+atrás, a conta continuaria de pé apontando para uma foto que não existe mais. O
+pior caso na ordem escolhida é um arquivo órfão — chato, não destrutivo.
 
 ## Modelo de dados
 
 Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `historico_mensal`) possuem `usuario_id` com chave estrangeira para `usuarios`, garantindo isolamento total entre contas. A tabela `usuarios` guarda `nome`, `email` (único), `senha` (hash), `foto`, `tentativas_login` e `bloqueado_ate` (controle de bloqueio por tentativas).
+
+`categorias` também pertence a um usuário, com `UNIQUE (usuario_id, nome, tipo)`, e `lancamentos.despesa_fixa_id` liga cada lançamento gerado à despesa fixa que o originou, com `UNIQUE (despesa_fixa_id, data_competencia)` impedindo duplicata no mesmo mês.
+
+> **Para apagar uma conta, apague na ordem.** `categorias` cascateia de `usuarios`, mas `lancamentos.categoria_id` é `RESTRICT` — de propósito, para que excluir uma categoria nunca apague histórico. O efeito colateral é que um `DELETE FROM usuarios` direto falha enquanto houver lançamentos: remova antes `lancamentos`, `despesas_fixas`, `rendas` e `historico_mensal` do usuário. É o que `PdoUserRepository::excluirConta()` faz, numa transação — ver a seção "Excluir a conta".
 
 ## Como rodar localmente
 
 1. Copie `.env.example` para `.env` e configure:
 
    ```text
+   APP_ENV=local
+
    DB_DRIVER=mysql
    DB_HOST=127.0.0.1
    DB_PORT=3306
@@ -71,31 +694,51 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
    DB_USER=root
    DB_PASSWORD=
 
-   MIGRATION_TOKEN=um-token-longo-e-aleatorio
+   MIGRATION_TOKEN=
    ADMIN_LOGIN=Admin
-   ADMIN_PASSWORD=Admin123
-   ADMIN_EMAIL=admin@example.test
+   ADMIN_EMAIL=
+   ADMIN_PASSWORD=
    ```
 
    O `.env` é ignorado pelo Git e nunca deve ser versionado.
 
-2. Suba um servidor PHP apontando para a raiz do projeto:
+   `MIGRATION_TOKEN` é obrigatório e precisa ter **pelo menos 32 caracteres** — sem isso a migração
+   se recusa a rodar. Gere o seu:
 
    ```bash
-   php -S 127.0.0.1:8000 -t .
+   php -r "echo bin2hex(random_bytes(32));"
    ```
 
-3. Rode a migração uma única vez, usando o mesmo token definido em `MIGRATION_TOKEN`:
+   `ADMIN_PASSWORD` é opcional: deixe em branco para não criar nenhum usuário pela migração e se
+   cadastrar pela própria tela `/registrar` — é o caminho recomendado. Se preencher, use uma senha
+   forte; a conta é criada apenas na primeira vez e migrações seguintes nunca sobrescrevem a senha
+   de um usuário existente.
+
+2. Crie o banco de dados (uma vez):
+
+   ```sql
+   CREATE DATABASE meus_gastos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+
+3. Suba um servidor PHP apontando para `public/`:
+
+   ```bash
+   php -S 127.0.0.1:8000 -t public
+   ```
+
+4. Rode a migração uma única vez, usando o mesmo token definido em `MIGRATION_TOKEN`:
 
    ```text
-   http://127.0.0.1:8000/migrate.php?token=um-token-longo-e-aleatorio
+   http://127.0.0.1:8000/migrate.php?token=SEU_TOKEN
    ```
 
-   Isso cria as tabelas, popula as categorias padrão e cria o usuário administrador inicial definido no `.env`. Depois de rodar, remova ou bloqueie o acesso público ao `migrate.php`.
+   Isso cria as tabelas e popula as categorias padrão. Depois de rodar, remova `public/migrate.php`
+   do servidor ou bloqueie o acesso a ele.
 
-4. Crie a pasta `uploads/avatars/` na raiz (com permissão de escrita) — é onde as fotos de perfil são salvas.
+5. Acesse `http://127.0.0.1:8000/login` e clique em **Criar conta** para se cadastrar.
 
-5. Acesse `http://127.0.0.1:8000/login` e entre com o usuário administrador, ou clique em **Criar conta** para se cadastrar.
+   A pasta `public/uploads/avatars/` já vem no repositório e é onde as fotos de perfil são salvas —
+   ela só precisa de permissão de escrita para o usuário do servidor web.
 
 ## Rotas
 
@@ -104,14 +747,40 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
 | GET/POST | `/login` | Autenticação |
 | GET | `/logout` | Encerra a sessão |
 | GET/POST | `/registrar` | Cadastro de novo usuário |
-| POST | `/perfil/foto` | Upload da foto de perfil |
+| GET | `/perfil` | Dados da conta: foto, nome, e-mail e senha |
+| POST | `/perfil/nome` | Troca o nome |
+| POST | `/perfil/email` | Troca o e-mail (exige a senha atual) |
+| POST | `/perfil/senha` | Troca a senha (exige a senha atual) |
+| POST | `/perfil/agenda` | Gera (ou troca) o link do calendário |
+| POST | `/perfil/agenda/revogar` | Revoga o link do calendário |
+| GET | `/agenda.ics` | Feed de calendário das faturas — **sem sessão**, autenticado pelo token `?t=` |
+| POST | `/perfil/foto` | Envia a foto de perfil |
+| POST | `/perfil/foto/remover` | Remove a foto de perfil |
+| POST | `/perfil/excluir` | Exclui a conta e tudo que é dela |
 | GET | `/dashboard` | Painel principal do mês corrente |
 | POST | `/gastos` | Lança um gasto variável |
+| POST | `/gastos/{id}/editar` | Edita um gasto variável |
+| POST | `/gastos/{id}/excluir` | Remove um gasto variável |
 | GET/POST | `/despesas-fixas` | Lista e cadastra despesas fixas |
 | POST | `/despesas-fixas/{id}/editar` | Edita uma despesa fixa |
 | POST | `/despesas-fixas/{id}/excluir` | Remove uma despesa fixa |
-| GET/POST | `/renda` | Define a renda vigente |
+| GET/POST | `/renda` | Lista e registra rendas, com data de vigência |
+| POST | `/renda/{id}/editar` | Edita uma renda |
+| POST | `/renda/{id}/excluir` | Remove uma renda |
 | GET | `/historico` | Histórico de meses fechados |
+| GET/POST | `/categorias` | Lista e cria categorias |
+| POST | `/categorias/{id}/editar` | Edita nome e cor (o tipo não muda) |
+| POST | `/categorias/{id}/arquivar` | Arquiva ou reativa uma categoria |
+| POST | `/categorias/{id}/excluir` | Exclui uma categoria sem uso |
+| GET/POST | `/cartoes` | Lista os cartões, com o estado da fatura, e cadastra |
+| POST | `/cartoes/{id}/editar` | Edita nome e os dias de fechamento e vencimento |
+| POST | `/cartoes/{id}/ativar` | Desativa ou reativa (desativado não avisa) |
+| POST | `/cartoes/{id}/excluir` | Remove um cartão |
+| GET | `/importar` | Tela de envio do extrato |
+| POST | `/importar` | Lê o arquivo e mostra a revisão (não grava) |
+| POST | `/importar/confirmar` | Grava as linhas confirmadas |
+| GET | `/exportar` | Tela de exportação |
+| POST | `/exportar/csv` | Baixa os lançamentos em planilha |
 
 ## Segurança
 
@@ -121,3 +790,40 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
 - Todas as consultas usam **prepared statements** via PDO
 - Views escapam HTML (`htmlspecialchars`) para evitar XSS
 - Cada usuário só acessa seus próprios dados, reforçado em toda consulta por `usuario_id`
+- **Apenas `public/` fica exposta na web** — `.env`, `.git/`, `app/` e as migrações SQL ficam fora do alcance do navegador
+- Cookie de sessão com `HttpOnly`, `SameSite=Lax`, `Secure` em HTTPS e `use_strict_mode` (protege contra fixação de sessão)
+- Redirecionamentos de "voltar" usam apenas o caminho do `Referer`, nunca a URL completa — não há como forjar um redirect para fora do site
+- Upload de avatar validado por MIME **e** por decodificação real da imagem; a pasta de uploads não executa PHP
+- `/migrate.php` exige um token de 32+ caracteres e nunca sobrescreve a senha de um usuário existente
+- Três cabeçalhos de segurança em toda resposta (ver abaixo)
+
+### Os três cabeçalhos, e os dois que ficaram de fora
+
+`App\Core\CabecalhosDeSeguranca` manda, em toda resposta do app:
+
+| Cabeçalho | Valor | Por quê |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | O navegador respeita o `Content-Type` declarado em vez de adivinhar pelo conteúdo. Importa porque a pasta de uploads recebe arquivo de usuário: sem isso, um "JPEG" com HTML dentro pode virar página e rodar script na origem do app. |
+| `X-Frame-Options` | `DENY` | Contra clickjacking. `DENY` e não `SAMEORIGIN` porque o app não se coloca em iframe em lugar nenhum — permitir o mesmo domínio seria deixar aberta uma porta que ninguém usa. |
+| `Referrer-Policy` | `same-origin` | Nenhuma URL daqui sai no `Referer` de requisição para fora. As URLs carregam contexto financeiro, e `same-origin` é viável porque o app não tem link externo nenhum. |
+
+O mesmo trio está em `public/.htaccess`, e não é redundância: CSS, fontes e as
+fotos enviadas são servidos pelo Apache direto, sem passar pelo PHP. Onde
+`mod_headers` não existe o bloco é ignorado e as respostas do app seguem
+protegidas pelo PHP — a proteção degrada, não some.
+
+Lá o diretivo é `setifempty`, não `set`. `Header always set` não enxerga o
+cabeçalho que o PHP já mandou: ele acrescenta em vez de substituir, e a resposta
+sai com cada cabeçalho duplicado. Com `setifempty` o Apache só preenche o que
+falta.
+
+**Content-Security-Policy ficou de fora de propósito.** O app tem `<script>`
+inline no header e no footer, então uma CSP honesta exigiria nonce por
+requisição. Uma CSP frouxa o bastante para aceitar inline (`unsafe-inline`) não
+protege contra quase nada e ainda dá a impressão de proteger — pior do que não
+ter. Quando os scripts saírem para arquivo, vale a pena.
+
+**Strict-Transport-Security também ficou de fora.** Ele diz ao navegador para
+nunca mais usar HTTP neste domínio, e isso não se desfaz pelo servidor. Num app
+que roda em `http://localhost` e numa hospedagem gratuita, é fácil se trancar do
+lado de fora.

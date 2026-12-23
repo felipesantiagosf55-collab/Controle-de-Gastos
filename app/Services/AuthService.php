@@ -31,12 +31,44 @@ final class AuthService
         }
 
         $this->users->resetFailedAttempts((int)$user['id']);
-        session_regenerate_id(true); $_SESSION['user_id']=(int)$user['id']; $_SESSION['user_name']=$user['nome']; $_SESSION['user_foto']=$user['foto'] ?? null; return true;
+        // Id novo depois de autenticar, contra fixação de sessão.
+        session_regenerate_id(true);
+
+        $_SESSION['user_id'] = (int) $user['id'];
+        $_SESSION['user_name'] = $user['nome'];
+        $_SESSION['user_foto'] = $user['foto'] ?? null;
+
+        return true;
     }
 
-    public function lastError(): ?string { return $this->ultimoErro; }
+    public function lastError(): ?string
+    {
+        return $this->ultimoErro;
+    }
 
-    public function logout(): void { $_SESSION=[]; if (ini_get('session.use_cookies')) { $p=session_get_cookie_params(); setcookie(session_name(), '', time()-42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']); } session_destroy(); }
+    public function logout(): void
+    {
+        $_SESSION = [];
+
+        // Apagar o cookie também, senão o navegador continua mandando o id
+        // antigo. session_name() devolve false se não houver sessão ativa —
+        // nesse caso não há cookie nenhum para apagar.
+        $nomeDoCookie = session_name();
+
+        if ($nomeDoCookie !== false && ini_get('session.use_cookies')) {
+            $parametros = session_get_cookie_params();
+            setcookie($nomeDoCookie, '', [
+                'expires' => time() - 42000,
+                'path' => $parametros['path'],
+                'domain' => $parametros['domain'],
+                'secure' => $parametros['secure'],
+                'httponly' => $parametros['httponly'],
+                'samesite' => $parametros['samesite'],
+            ]);
+        }
+
+        session_destroy();
+    }
 
     private function registrarTentativaFalha(int $userId, int $tentativasAtuais): void
     {
