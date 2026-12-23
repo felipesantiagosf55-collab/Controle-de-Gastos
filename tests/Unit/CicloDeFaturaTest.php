@@ -200,4 +200,54 @@ final class CicloDeFaturaTest extends TestCase
         self::assertSame('2027-02-28', $ciclo->proximoFechamento->format('Y-m-d'));
         self::assertTrue($ciclo->prestesAFechar(3));
     }
+
+    /**
+     * A razão de o feed de calendário não usar RRULE.
+     *
+     * `RRULE;BYMONTHDAY=31` **pula** os meses sem dia 31 em vez de encurtar
+     * para o último dia. Gerando as datas explicitamente, fevereiro aparece —
+     * e é este teste que garante isso.
+     */
+    public function testACadeiaDeCiclosNaoPulaMesCurto(): void
+    {
+        $ciclos = CicloDeFatura::proximosCiclos(31, 10, 12, $this->em('2027-01-01'));
+
+        self::assertCount(12, $ciclos);
+
+        $meses = array_map(
+            static fn (array $c): string => $c['fechamento']->format('m'),
+            $ciclos
+        );
+        self::assertSame(count($meses), count(array_unique($meses)), 'repetiu mês');
+
+        // Fevereiro de 2027 tem 28 dias; "dia 31" vira 28.
+        self::assertSame('2027-02-28', $ciclos[1]['fechamento']->format('Y-m-d'));
+        // Abril tem 30.
+        self::assertSame('2027-04-30', $ciclos[3]['fechamento']->format('Y-m-d'));
+    }
+
+    public function testACadeiaComecaEmHojeENaoAtras(): void
+    {
+        // Dia 20; o fechamento do dia 5 deste mês já passou.
+        $ciclos = CicloDeFatura::proximosCiclos(5, 10, 3, $this->em('2027-01-20'));
+
+        self::assertCount(3, $ciclos);
+        self::assertSame('2027-02-05', $ciclos[0]['fechamento']->format('Y-m-d'));
+    }
+
+    public function testOFechamentoDeHojeEntraNaCadeia(): void
+    {
+        $ciclos = CicloDeFatura::proximosCiclos(5, 10, 2, $this->em('2027-01-05'));
+
+        self::assertSame('2027-01-05', $ciclos[0]['fechamento']->format('Y-m-d'));
+    }
+
+    /** Fecha dia 28, vence dia 5: o vencimento cai no mês seguinte. */
+    public function testOVencimentoPodeCairNoMesSeguinte(): void
+    {
+        $ciclos = CicloDeFatura::proximosCiclos(28, 5, 1, $this->em('2027-01-01'));
+
+        self::assertSame('2027-01-28', $ciclos[0]['fechamento']->format('Y-m-d'));
+        self::assertSame('2027-02-05', $ciclos[0]['vencimento']->format('Y-m-d'));
+    }
 }

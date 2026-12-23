@@ -262,6 +262,73 @@ vencimento 10/12/2026 e próximo fechamento 05/01/2027 — os três batem.
 O banco também segura a faixa, com `CHECK (dia BETWEEN 1 AND 31)` nas duas
 colunas: um dia inválido vindo por outro caminho viraria data errada silenciosa.
 
+## Calendário das faturas
+
+O site não consegue te procurar. A hospedagem não tem cron, `mail()` é bloqueada
+e serviços externos de cron esbarram no desafio JavaScript — e-mail e Web Push
+falham no *gatilho*, não no envio. O calendário inverte a direção: em vez de o
+site procurar você, o seu celular vem buscar o arquivo sozinho, de tempos em
+tempos, e quem toca o alarme é o sistema operacional. É a única forma de o app
+avisar com o site fechado.
+
+Em **Perfil → Calendário das faturas** você gera um link e assina ele na agenda
+do celular. Para cada cartão ativo saem, por 12 meses:
+
+- o **fechamento**, com alarme 3 dias antes — o mesmo prazo do aviso do painel;
+- o **vencimento**, sem alarme, só para a data aparecer na agenda.
+
+### O link é a senha
+
+Um app de calendário não faz login: ele busca uma URL. Então o token na URL é a
+credencial inteira, como nos feeds privados do Google Calendar. Daí as decisões
+em volta dele:
+
+- 32 bytes aleatórios (64 hex). A URL pode acabar num histórico, num print, num
+  log de proxy; o custo de ser longa é zero.
+- **Só existe se você pedir.** Gerar para todo mundo criaria uma URL secreta
+  válida que ninguém sabe que existe — pior do que não ter.
+- Revogável, e revogar invalida na hora. Gerar um novo derruba o anterior.
+- **O feed não leva valor nenhum.** Nome do cartão e datas, só. Quem pegar o
+  link descobre que existe um cartão chamado "Nubank" que fecha dia 26 — não
+  quanto se gastou, nem em quê. O estrago possível é pequeno de propósito.
+
+O token fica em claro no banco, e não com hash como as senhas. É escolha: com
+hash, a URL apareceria uma única vez e não teria como ser recuperada para um
+segundo aparelho. Como o feed não expõe valores, a usabilidade ganha.
+
+### Por que não `RRULE`
+
+A tentação é descrever "fecha todo dia 31" com uma regra de repetição. É uma
+armadilha: `RRULE;BYMONTHDAY=31` **pula** os meses que não têm dia 31 em vez de
+encurtar para o último dia. Fevereiro, abril, junho, setembro e novembro
+simplesmente não apareceriam.
+
+Por isso cada data é gerada explicitamente, por `CicloDeFatura::proximosCiclos()`,
+e passa pelo mesmo encurtamento de mês que o resto do app usa. Um cartão que
+fecha dia 31 rende 31/01, **28/02**, 31/03, **30/04** — doze meses, nenhum
+pulado. Há teste para isso.
+
+### As três armadilhas do formato
+
+`App\Core\Ics` escreve o arquivo à mão — o runtime não tem dependência nenhuma,
+e o pedaço do formato que o app precisa é pequeno. O que não é pequeno é a
+chance de errar:
+
+1. **As linhas terminam em CRLF.** Só `\n` faz o leitor recusar o arquivo
+   inteiro, sem dizer por quê.
+2. **Linha acima de 75 octetos dobra**, e a continuação começa com um espaço. O
+   limite é em *octetos*: "ã" ocupa dois, e dobrar no meio de um deles entrega
+   bytes inválidos. Por isso o corte usa `mb_strcut`, não `substr`.
+3. **Vírgula, ponto e vírgula, barra invertida e quebra de linha precisam de
+   escape.** Um cartão chamado `Nubank, azul` sem isso vira dois campos.
+
+Cada uma tem teste, e o feed gerado foi validado com um parser iCalendar de
+verdade — não só lido na tela.
+
+O mesmo evento sai idêntico em duas buscas seguidas (`UID` estável, `DTSTAMP`
+fixo na data do evento). Sem isso, cada atualização do feed empilharia uma cópia
+nova de tudo no seu calendário.
+
 ## Importar extrato
 
 Lê o CSV que o banco exporta e lança os gastos. **Em dois passos: analisar e
@@ -684,6 +751,9 @@ Todas as tabelas de lançamento (`lancamentos`, `rendas`, `despesas_fixas`, `his
 | POST | `/perfil/nome` | Troca o nome |
 | POST | `/perfil/email` | Troca o e-mail (exige a senha atual) |
 | POST | `/perfil/senha` | Troca a senha (exige a senha atual) |
+| POST | `/perfil/agenda` | Gera (ou troca) o link do calendário |
+| POST | `/perfil/agenda/revogar` | Revoga o link do calendário |
+| GET | `/agenda.ics` | Feed de calendário das faturas — **sem sessão**, autenticado pelo token `?t=` |
 | POST | `/perfil/foto` | Envia a foto de perfil |
 | POST | `/perfil/foto/remover` | Remove a foto de perfil |
 | POST | `/perfil/excluir` | Exclui a conta e tudo que é dela |

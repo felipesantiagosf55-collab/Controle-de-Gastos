@@ -48,6 +48,7 @@ final class ProfileController
             'email' => (string) $usuario['email'],
             'foto' => $usuario['foto'] ?? null,
             'resumo' => $this->users->resumoDosDados($userId),
+            'tokenAgenda' => $usuario['token_agenda'] ?? null,
             'palavraDeExclusao' => ProfileService::PALAVRA_DE_EXCLUSAO,
             'csrf' => Csrf::token(),
         ]);

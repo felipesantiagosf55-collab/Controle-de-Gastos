@@ -66,6 +66,54 @@ final class CicloDeFatura
     }
 
     /**
+     * Os próximos ciclos, um por mês, a partir de hoje.
+     *
+     * Existe para o feed de calendário, e é a razão de o feed não usar RRULE.
+     * `RRULE;BYMONTHDAY=31` parece a solução óbvia para "fecha todo dia 31" e
+     * é uma armadilha: a regra **pula** os meses que não têm o dia 31, então
+     * fevereiro, abril, junho, setembro e novembro simplesmente não apareceriam
+     * no calendário. Gerando cada data explicitamente, o encurtamento de mês
+     * passa pelo mesmo diaDoMes() que o resto do app já usa, e fevereiro cai no
+     * dia 28 como deve.
+     *
+     * @param  int $meses Quantos meses à frente gerar.
+     * @return list<array{fechamento: DateTimeImmutable, vencimento: DateTimeImmutable}>
+     */
+    public static function proximosCiclos(
+        int $diaFechamento,
+        int $diaVencimento,
+        int $meses,
+        ?DateTimeImmutable $hoje = null
+    ): array {
+        $hoje = ($hoje ?? new DateTimeImmutable())->setTime(0, 0);
+        $mes = $hoje->modify('first day of this month');
+
+        $ciclos = [];
+
+        // Um a mais na varredura: se o fechamento deste mês já passou, ele é
+        // descartado logo abaixo, e sem a folga o último mês pedido faltaria.
+        for ($i = 0; $i <= $meses; $i++) {
+            $fechamento = self::diaDoMes($mes, $diaFechamento);
+
+            if ($fechamento >= $hoje) {
+                // Mesma regra de de(): o vencimento é o próximo dia-de-vencimento
+                // a partir do fechamento, que pode cair no mês seguinte.
+                $noMesmoMes = self::diaDoMes($fechamento, $diaVencimento);
+                $ciclos[] = [
+                    'fechamento' => $fechamento,
+                    'vencimento' => $noMesmoMes >= $fechamento
+                        ? $noMesmoMes
+                        : self::diaDoMes($fechamento->modify('first day of next month'), $diaVencimento),
+                ];
+            }
+
+            $mes = $mes->modify('first day of next month');
+        }
+
+        return array_slice($ciclos, 0, $meses);
+    }
+
+    /**
      * Falta pouco para fechar, e ainda não fechou.
      *
      * O `!$this->fechada` não é redundante. Entre o fechamento e o vencimento o

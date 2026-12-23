@@ -60,6 +60,30 @@ final class PdoUserRepository implements UserRepositoryInterface
         $statement->execute([$id]);
     }
 
+    /**
+     * O usuário dono deste token de agenda, ou null.
+     *
+     * A busca é só pelo token: ele É a credencial, não um complemento de uma.
+     * Por isso a coluna é UNIQUE — dois iguais serviriam a conta errada.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function porTokenAgenda(string $token): ?array
+    {
+        $s = $this->pdo->prepare('SELECT * FROM usuarios WHERE token_agenda = ? LIMIT 1');
+        $s->execute([$token]);
+        $linha = $s->fetch();
+
+        return $linha === false ? null : $linha;
+    }
+
+    /** null revoga: o link antigo para de funcionar na hora. */
+    public function definirTokenAgenda(int $id, ?string $token): void
+    {
+        $this->pdo->prepare('UPDATE usuarios SET token_agenda = ? WHERE id = ?')
+            ->execute([$token, $id]);
+    }
+
     public function updateFoto(int $id, ?string $foto): void
     {
         $statement = $this->pdo->prepare('UPDATE usuarios SET foto = ? WHERE id = ?');

@@ -233,5 +233,60 @@
                     toast.addEventListener('pointercancel', soltar);
                 });
             })();
+
+            /* Botão "Copiar" de um campo apontado por data-copiar.
+
+               Três caminhos, e os três precisam existir. navigator.clipboard
+               só funciona em contexto seguro (HTTPS ou localhost) — e, mesmo
+               lá, pode ser recusada: testando aqui ela devolveu NotAllowedError
+               porque a janela não tinha foco. Então a recusa cai no execCommand,
+               e se nem ele colar, o campo fica selecionado e o botão diz o que
+               fazer. O que não pode é o clique não produzir nada, que é
+               exatamente o que acontecia quando a recusa era engolida calada. */
+            (function () {
+                var botoes = document.querySelectorAll('[data-copiar]');
+                if (!botoes.length) { return; }
+
+                Array.prototype.forEach.call(botoes, function (botao) {
+                    var rotuloOriginal = botao.textContent;
+
+                    function avisar(texto) {
+                        botao.textContent = texto;
+                        setTimeout(function () { botao.textContent = rotuloOriginal; }, 1800);
+                    }
+
+                    botao.addEventListener('click', function () {
+                        var campo = document.querySelector(botao.getAttribute('data-copiar'));
+                        if (!campo) { return; }
+
+                        campo.focus();
+                        campo.select();
+                        campo.setSelectionRange(0, 99999);
+
+                        function caminhoAntigo() {
+                            try {
+                                if (document.execCommand('copy')) {
+                                    avisar('Copiado');
+                                    return;
+                                }
+                            } catch (e) { /* cai no aviso abaixo */ }
+
+                            // O texto já está selecionado; só falta o atalho.
+                            avisar('Pressione Ctrl+C');
+                        }
+
+                        if (navigator.clipboard && window.isSecureContext) {
+                            navigator.clipboard.writeText(campo.value).then(
+                                function () { avisar('Copiado'); },
+                                caminhoAntigo
+                            );
+                            return;
+                        }
+
+                        caminhoAntigo();
+                    });
+                });
+            })();
+
         </script>
     </body></html>

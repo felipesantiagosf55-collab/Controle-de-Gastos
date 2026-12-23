@@ -6,6 +6,7 @@ require __DIR__ . '/partials/header.php';
  * @var string $nome
  * @var string $email
  * @var string|null $foto
+ * @var ?string $tokenAgenda
  * @var string $csrf
  */
 
@@ -15,6 +16,7 @@ $nome = $nome ?? '';
 $email = $email ?? '';
 $foto = $foto ?? null;
 $csrf = $csrf ?? '';
+$tokenAgenda = $tokenAgenda ?? null;
 ?>
 <main class="container perfil">
     <h1>Perfil</h1>
@@ -108,6 +110,49 @@ $csrf = $csrf ?? '';
             <button type="submit">Alterar senha</button>
         </form>
     </section>
+
+    <section class="perfil-secao">
+        <div class="perfil-secao-cabeca">
+            <h2>Calendário das faturas</h2>
+            <p>Assine este link na agenda do celular e as datas de fechamento e vencimento
+               aparecem lá, com aviso três dias antes — mesmo com o site fechado.</p>
+        </div>
+
+        <?php if ($tokenAgenda === null): ?>
+            <form method="post" action="/perfil/agenda" class="perfil-form">
+                <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                <button type="submit" class="btn">Gerar link do calendário</button>
+            </form>
+        <?php else: ?>
+            <?php
+            $esquema = (($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off') ? 'https' : 'http';
+            $urlAgenda = $esquema . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/agenda.ics?t=' . $tokenAgenda;
+            ?>
+            <label class="rotulo" for="url-agenda">Link para assinar</label>
+            <div class="agenda-link">
+                <input type="text" id="url-agenda" value="<?= $e($urlAgenda) ?>" readonly
+                       onfocus="this.select()" spellcheck="false">
+                <button type="button" class="btn btn-secundario" data-copiar="#url-agenda">Copiar</button>
+            </div>
+
+            <p class="aviso aviso-previa agenda-recado">
+                <strong>Esse link é a senha.</strong> Quem o tiver vê os nomes dos seus cartões e
+                as datas das faturas — nunca valores. Se vazar, revogue e gere outro.
+            </p>
+
+            <div class="agenda-acoes">
+                <form method="post" action="/perfil/agenda">
+                    <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                    <button type="submit" class="btn btn-secundario">Gerar um novo</button>
+                </form>
+                <form method="post" action="/perfil/agenda/revogar">
+                    <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                    <button type="submit" class="btn btn-secundario">Revogar</button>
+                </form>
+            </div>
+        <?php endif; ?>
+    </section>
+
 
     <?php
     // Números antes do botão: a frase "tudo será apagado" é abstrata, "47

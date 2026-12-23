@@ -6,6 +6,7 @@ require dirname(__DIR__) . '/app/Core/Autoload.php';
 \App\Core\Relogio::aplicar();
 \App\Core\CabecalhosDeSeguranca::enviar();
 
+use App\Controllers\AgendaController;
 use App\Controllers\AuthController;
 use App\Controllers\CartaoController;
 use App\Controllers\CategoryController;
@@ -36,6 +37,7 @@ use App\Services\DespesaFixaService;
 use App\Services\BackupAutomatico;
 use App\Services\BackupGeralService;
 use App\Services\ExportacaoService;
+use App\Services\AgendaService;
 use App\Services\FechamentoMensalService;
 use App\Services\ImportacaoService;
 use App\Services\ProfileService;
@@ -82,6 +84,7 @@ $relatorios = new RelatorioService($lancamentos, $rendas);
 $auth = new AuthController($autenticacao);
 $registro = new RegisterController(new RegisterService($usuarios, new CategoriaSeeder($pdo)), $autenticacao);
 $perfil = new ProfileController($usuarios, new ProfileService($usuarios), $autenticacao);
+$agenda = new AgendaController(new AgendaService($usuarios, $cartoes));
 $dashboard = new DashboardController(
     new DashboardService($lancamentos, $historico),
     $fechamento,
@@ -116,6 +119,10 @@ $router->post('/login', [$auth, 'login']);
 $router->get('/logout', [$auth, 'logout']);
 $router->get('/registrar', [$registro, 'show']);
 $router->post('/registrar', [$registro, 'store']);
+
+$router->get('/agenda.ics', [$agenda, 'feed']);
+$router->post('/perfil/agenda', [$agenda, 'gerar']);
+$router->post('/perfil/agenda/revogar', [$agenda, 'revogar']);
 
 $router->get('/perfil', [$perfil, 'index']);
 $router->post('/perfil/nome', [$perfil, 'atualizarNome']);

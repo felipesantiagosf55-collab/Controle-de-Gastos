@@ -1585,3 +1585,36 @@ button.destrutivo:hover {
     th, td { padding-left: 1rem; padding-right: 1rem; }
     .tabela-cabecalho { padding-left: 1rem; padding-right: 1rem; }
 }
+
+/* O link do calendário é longo e ninguém vai lê-lo: o campo existe para ser
+   copiado, não conferido. Monospace porque um caractere trocado num token hex
+   é invisível em fonte proporcional, e aqui errar um caractere quebra tudo. */
+.agenda-link {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+.agenda-link input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--fonte-mono, monospace);
+    font-size: 0.8125rem;
+    color: var(--tinta-media);
+}
+.agenda-link .btn { flex: none; }
+
+/* .perfil-secao é grid com gap: em grid as margens não colapsam, elas somam
+   à lacuna. O aviso traz 24px de margem própria e um margin-top aqui davam
+   58px de vão onde a seção pede 20. O espaçamento é da seção; aqui, nenhum. */
+.agenda-recado { margin: 0; }
+.agenda-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+@media (max-width: 36rem) {
+    /* Em tela estreita o campo e o botão lado a lado deixam os dois pequenos
+       demais para acertar com o dedo. */
+    .agenda-link { flex-direction: column; align-items: stretch; }
+}
