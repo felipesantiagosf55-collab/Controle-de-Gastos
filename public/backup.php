@@ -20,6 +20,8 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/Core/Autoload.php';
 
+\App\Core\Relogio::aplicar();
+
 use App\Core\Config;
 use App\Core\Database;
 use App\Services\BackupGeralService;

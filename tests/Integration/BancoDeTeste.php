@@ -50,6 +50,12 @@ final class BancoDeTeste
                 . "NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'"
             );
 
+            // Mesmo motivo do sql_mode, e mesmo que Database faz em produção: sem
+            // alinhar, data_competencia (do PHP) e criado_em (do MySQL) ficam em
+            // fusos diferentes, e nenhum teste perceberia.
+            $ajuste = $pdo->prepare('SET SESSION time_zone = ?');
+            $ajuste->execute([\App\Core\Relogio::deslocamentoSql()]);
+
             $pdo->exec("DROP DATABASE IF EXISTS `{$banco}`");
             $pdo->exec("CREATE DATABASE `{$banco}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
             $pdo->exec("USE `{$banco}`");

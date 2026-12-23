@@ -67,6 +67,38 @@ docs/screenshots/    Imagens usadas neste README
 > credenciais do banco. O `.htaccess` da raiz nega todo acesso como rede de proteção, mas o servidor
 > embutido do PHP (`php -S`) ignora `.htaccess`: com ele, use sempre `-t public`.
 
+## Fuso horário
+
+`APP_TIMEZONE` no `.env` define o fuso da aplicação. O padrão é
+`America/Sao_Paulo`, e um valor inválido cai nele com um aviso no log em vez de
+derrubar o app.
+
+Não é preciosismo. Sem isso o PHP usa o fuso do `php.ini`, que no XAMPP vem
+`Europe/Berlin` e numa hospedagem costuma vir UTC — nenhum dos dois onde o
+usuário está. Berlim está 4 horas à frente de São Paulo, então **a partir das
+20h o PHP já virou o dia**:
+
+- o campo Data do formulário de gasto nasce com a data de amanhã;
+- no último dia do mês, à noite, o painel pula para o mês seguinte;
+- o fechamento mensal pode fechar um dia antes;
+- o aviso de fatura chega um dia adiantado.
+
+O banco é o outro lado do mesmo problema. `data_competencia` vem do PHP e
+`criado_em` vem do `CURRENT_TIMESTAMP` do MySQL, que tem o fuso **do servidor de
+banco** — numa hospedagem, quase nunca o mesmo. Por isso `Database::connection()`
+roda um `SET time_zone` com o deslocamento atual do PHP, e o banco de teste faz
+o mesmo, pelo mesmo motivo que fixa o `sql_mode`.
+
+O deslocamento vai no formato numérico (`-03:00`) e não como nome de fuso:
+`SET time_zone = 'America/Sao_Paulo'` exige as tabelas de fuso carregadas no
+servidor, o que boa parte das instalações não tem.
+
+Quem acrescentar um ponto de entrada em `public/` precisa chamar
+`Relogio::aplicar()` nele. Há teste que cobra isso — esquecer reintroduziria o
+bug só naquele caminho, e ninguém perceberia até alguém lançar um gasto tarde
+da noite por ali.
+
+
 ## Desenvolvimento
 
 O **runtime não tem dependência nenhuma**: o autoloader é próprio e a aplicação

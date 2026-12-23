@@ -27,6 +27,16 @@ final class Database
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+
+        if ($driver !== 'sqlite') {
+            // Sem isto, data_competencia (do PHP) e criado_em (do
+            // CURRENT_TIMESTAMP do MySQL) ficam em fusos diferentes na mesma
+            // linha. O servidor de banco não tem obrigação de estar no mesmo
+            // fuso que o de aplicação, e numa hospedagem quase nunca está.
+            $ajuste = self::$connection->prepare('SET time_zone = ?');
+            $ajuste->execute([Relogio::deslocamentoSql()]);
+        }
+
         return self::$connection;
     }
 }
