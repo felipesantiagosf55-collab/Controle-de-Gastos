@@ -99,6 +99,29 @@ banco que a aplicação usa de verdade.
 Em CI não existe `.env`, então `BancoDeTeste` também lê variáveis de ambiente,
 e elas ganham do arquivo quando as duas existem.
 
+#### Modo estrito no banco de teste
+
+O MariaDB do XAMPP roda sem `STRICT_TRANS_TABLES`; o do CI e o da hospedagem
+rodam com ele. A diferença não é cosmética: um valor fora de um `ENUM` é aviso
+num lado e exceção no outro, então um teste podia passar na máquina e quebrar
+depois de subir — foi exatamente o que aconteceu na primeira execução do CI,
+com sete erros 1265 que aqui não apareciam.
+
+Por isso `BancoDeTeste` fixa o `sql_mode` estrito ao abrir a conexão. Vale a
+pena mesmo com o código da aplicação correto: sem isso o Windows volta a
+esconder esse tipo de erro até produção.
+
+#### Como uma falha chega até aqui
+
+O log do Actions é privado num repositório privado, mas as anotações são
+públicas. O PHPUnit grava um JUnit e um passo o transforma em anotações com
+arquivo, linha, teste e mensagem — a falha aparece na própria linha do código
+no pull request, sem precisar abrir o log.
+
+Há também um passo que conecta no banco antes dos testes. Sem ele o CI consegue
+ficar verde sem testar quase nada: quando o banco não sobe, os testes de
+integração se pulam sozinhos e a suíte ainda sai com código 0.
+
 ## Interface
 
 Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
