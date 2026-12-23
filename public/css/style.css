@@ -385,6 +385,12 @@ a:hover { text-decoration-color: currentColor; }
 }
 
 .trilho-nome {
+    /* flex: none — sem isto o nome é o primeiro a ser esmagado. A coluna tem
+       height: 100vh e overflow: hidden; numa janela baixa o conteúdo não cabe,
+       e o navegador encolhe quem pode encolher. O avatar já se protegia, o
+       nome não: ele ia a zero de altura e o texto saía cortado ao meio, sem
+       nada reclamar. Quem cede é a lista de menu, logo abaixo, rolando. */
+    flex: none;
     margin: 0;
     text-align: center;
     font-size: 0.875rem;
@@ -403,6 +409,14 @@ a:hover { text-decoration-color: currentColor; }
     display: flex;
     flex-direction: column;
     gap: 1rem;
+
+    /* A lista é a única parte que cede quando a janela é baixa demais: ela
+       rola, e identidade (topo) e controles (rodapé) ficam onde estão.
+       min-height: 0 é o que permite encolher — sem ele o piso de conteúdo do
+       flex impede a rolagem e o estouro volta a sobrar para os vizinhos. */
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
 }
 
 /* Camadas: consultar / configurar / conta. Espaço e um fio bastam —
@@ -506,6 +520,9 @@ a:hover { text-decoration-color: currentColor; }
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
+
+    /* Sair e trocar de tema não podem encolher: são a saída da tela. */
+    flex: none;
     margin-top: auto;
     padding-top: 1rem;
     border-top: 1px solid var(--regua);
