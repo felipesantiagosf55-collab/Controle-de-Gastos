@@ -25,23 +25,33 @@ $totalMensal = array_sum(array_map(static fn (array $i): float => (float) $i['va
         Meses já fechados no histórico não mudam.
     </p>
 
+<?php
+// Depois de um erro o formulário volta com o que foi digitado: a mensagem
+// aponta o campo errado, e os certos continuam preenchidos.
+$velho = static fn (string $campo, string $padrao = ''): string
+    => \App\Core\Digitado::de($campo, $padrao);
+?>
     <form method="post" action="/despesas-fixas" class="form-card">
         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
         <label>Descrição
-            <input name="descricao" required placeholder="Ex.: Aluguel">
+            <input name="descricao" required placeholder="Ex.: Aluguel"
+                   value="<?= $e($velho('descricao')) ?>">
         </label>
         <label>Categoria
             <select name="categoria_id" required>
                 <?php foreach ($categories as $cat): ?>
-                    <option value="<?= $e($cat['id']) ?>"><?= $e($cat['nome']) ?></option>
+                    <option value="<?= $e($cat['id']) ?>"
+                            <?= $velho('categoria_id') === (string) $cat['id'] ? 'selected' : '' ?>><?= $e($cat['nome']) ?></option>
                 <?php endforeach; ?>
             </select>
         </label>
         <label>Valor
-            <input name="valor" inputmode="decimal" required placeholder="0,00">
+            <input name="valor" inputmode="decimal" required placeholder="0,00"
+                   value="<?= $e($velho('valor')) ?>">
         </label>
         <label class="estreito">Vence dia
-            <input type="number" name="dia_vencimento" min="1" max="31" value="1" required>
+            <input type="number" name="dia_vencimento" min="1" max="31" required
+                   value="<?= $e($velho('dia_vencimento', '1')) ?>">
         </label>
         <label class="caixa">
             <input type="checkbox" name="ativo" value="1" checked>

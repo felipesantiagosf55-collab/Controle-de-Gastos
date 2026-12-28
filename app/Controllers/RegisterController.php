@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Csrf;
+use App\Core\Digitado;
 use App\Core\Flash;
 use App\Core\Request;
 use App\Core\Response;
@@ -19,8 +20,7 @@ final class RegisterController
 
     public function show(): void
     {
-        $preenchido = $_SESSION['form_registro'] ?? [];
-        unset($_SESSION['form_registro']);
+        $preenchido = ['nome' => Digitado::de('nome'), 'email' => Digitado::de('email')];
 
         Response::view('register', ['csrf' => Csrf::token(), 'old' => $preenchido]);
     }
@@ -42,7 +42,9 @@ final class RegisterController
 
         if ($erros !== []) {
             Flash::erros($erros);
-            $_SESSION['form_registro'] = ['nome' => $nome, 'email' => $email];
+            // Nome e e-mail voltam; as duas senhas, nunca — Digitado recusa
+            // qualquer campo com "senha" no nome, de propósito.
+            Digitado::guardar(['nome' => $nome, 'email' => $email]);
             Response::redirect('/registrar');
         }
 

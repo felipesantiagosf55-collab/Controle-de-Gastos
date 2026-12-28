@@ -168,6 +168,44 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Errar não apaga o que você digitou
+
+No padrão post/redirect/get a resposta de um erro é um redirect, e um redirect
+joga fora o corpo do POST. O resultado padrão é cruel: a mensagem "informe um
+valor maior que zero" chega num formulário em branco, e quem errou **um** campo
+redigita **todos**.
+
+`App\Core\Digitado` é a irmã do `Flash` para isso — ela leva o que foi digitado
+de uma requisição para a seguinte. Vale em gastos, categorias, cartões,
+despesas fixas, renda e no cadastro.
+
+O valor volta **cru**, não normalizado: quem escreveu `abc` no campo de valor
+recebe `abc` de volta, senão a mensagem apontaria para um campo que já não
+mostra o problema.
+
+#### A lista é de permissão, não de proibição
+
+O controller nomeia os campos; nunca se guarda o `$_POST` inteiro. A diferença
+é o dia em que alguém acrescentar um campo sensível a um formulário: com uma
+lista de proibição ele passaria a ser guardado por padrão, e ninguém notaria.
+Aqui o padrão é não guardar.
+
+Mesmo assim há uma segunda tranca, que recusa qualquer campo com `senha`,
+`password`, `token`, `secret` ou `_csrf` no nome. Ela é redundante hoje, de
+propósito: custa três linhas e o erro que evita é senha em texto puro no
+arquivo de sessão, no disco do servidor.
+
+> Conferido no `session.save_path` real: dos 374 arquivos de sessão da máquina,
+> **zero** continham a senha de teste — e zero continham a chave `digitado`,
+> que é consumida na renderização seguinte em vez de ficar.
+
+#### Voltando de um erro, o cursor fica onde está
+
+Depois de um gasto lançado com sucesso o cursor vai para a Descrição, porque é
+por ela que a próxima compra começa. Depois de um **erro**, não vai: a
+Descrição costuma estar certa — quem errou foi outro campo —, e levar o cursor
+para longe do problema faz a pessoa tabular por cima do que já acertou.
+
 ### Lançar vários seguidos
 
 Lançar um gasto é o que mais se faz no app, e o formulário fica depois do saldo

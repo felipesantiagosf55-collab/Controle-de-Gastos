@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\AuthMiddleware;
 use App\Core\Csrf;
+use App\Core\Digitado;
 use App\Core\Entrada;
 use App\Core\Flash;
 use App\Core\Paleta;
@@ -52,6 +53,12 @@ final class CategoryController
 
         if ($erros !== []) {
             Flash::erros($erros);
+
+            Digitado::guardar([
+                'nome' => $request->input('nome'),
+                'tipo' => $request->input('tipo'),
+                'cor' => $request->input('cor'),
+            ]);
             Response::redirect('/categorias');
         }
 

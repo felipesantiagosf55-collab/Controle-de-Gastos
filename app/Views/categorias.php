@@ -33,22 +33,31 @@ foreach ($categorias as $categoria) {
         é entre elas.
     </p>
 
+<?php
+// Depois de um erro o formulário volta com o que foi digitado: a mensagem
+// aponta o campo errado, e os certos continuam preenchidos.
+$velho = static fn (string $campo, string $padrao = ''): string
+    => \App\Core\Digitado::de($campo, $padrao);
+?>
     <form method="post" action="/categorias" class="form-card">
         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
         <label>Nome
-            <input name="nome" required maxlength="100" placeholder="Ex.: Farmácia">
+            <input name="nome" required maxlength="100" placeholder="Ex.: Farmácia"
+                   value="<?= $e($velho('nome')) ?>">
         </label>
         <label>Tipo
             <select name="tipo" required>
                 <?php foreach ($tipos as $valor => $rotulo): ?>
-                    <option value="<?= $e($valor) ?>"><?= $e($rotulo) ?></option>
+                    <option value="<?= $e($valor) ?>"
+                            <?= $velho('tipo') === (string) $valor ? 'selected' : '' ?>><?= $e($rotulo) ?></option>
                 <?php endforeach; ?>
             </select>
         </label>
         <label>Cor
             <select name="cor" required>
                 <?php foreach ($todasAsCores as $hex => $nomeDaCor): ?>
-                    <option value="<?= $e($hex) ?>"><?= $e($nomeDaCor) ?></option>
+                    <option value="<?= $e($hex) ?>"
+                            <?= $velho('cor') === (string) $hex ? 'selected' : '' ?>><?= $e($nomeDaCor) ?></option>
                 <?php endforeach; ?>
             </select>
         </label>

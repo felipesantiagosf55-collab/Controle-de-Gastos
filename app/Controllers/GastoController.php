@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\AuthMiddleware;
 use App\Core\Csrf;
+use App\Core\Digitado;
 use App\Core\Entrada;
 use App\Core\Flash;
 use App\Core\Request;
@@ -139,6 +140,17 @@ final class GastoController
 
         if ($erros !== []) {
             Flash::erros($erros);
+
+            // O que a pessoa digitou volta com ela. Vai o valor CRU, não o
+            // normalizado: se ela escreveu "abc" no valor, é "abc" que precisa
+            // reaparecer, senão a mensagem aponta para um campo que já não
+            // mostra o problema. Lista de permissão, campo a campo.
+            Digitado::guardar([
+                'categoria_id' => $request->input('categoria_id'),
+                'descricao' => $request->input('descricao'),
+                'valor' => $request->input('valor'),
+                'data' => $request->input('data'),
+            ]);
 
             return null;
         }

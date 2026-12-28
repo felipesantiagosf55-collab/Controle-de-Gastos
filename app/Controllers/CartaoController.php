@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\AuthMiddleware;
 use App\Core\CicloDeFatura;
 use App\Core\Csrf;
+use App\Core\Digitado;
 use App\Core\Entrada;
 use App\Core\Flash;
 use App\Core\Request;
@@ -56,6 +57,12 @@ final class CartaoController
 
         if ($erros !== []) {
             Flash::erros($erros);
+
+            Digitado::guardar([
+                'nome' => $request->input('nome'),
+                'dia_fechamento' => $request->input('dia_fechamento'),
+                'dia_vencimento' => $request->input('dia_vencimento'),
+            ]);
             Response::redirect('/cartoes');
         }
 

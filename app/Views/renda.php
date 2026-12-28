@@ -26,13 +26,21 @@ $hoje = $hoje ?? date('Y-m-d');
     <h1>Renda</h1>
     <p>Renda vigente hoje: <strong><?= $e($moeda($income)) ?></strong></p>
 
+<?php
+// Depois de um erro o formulário volta com o que foi digitado: a mensagem
+// aponta o campo errado, e os certos continuam preenchidos.
+$velho = static fn (string $campo, string $padrao = ''): string
+    => \App\Core\Digitado::de($campo, $padrao);
+?>
     <form method="post" action="/renda" class="form-card">
         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
         <label>Valor
-            <input name="valor" inputmode="decimal" required placeholder="0,00">
+            <input name="valor" inputmode="decimal" required placeholder="0,00"
+                   value="<?= $e($velho('valor')) ?>">
         </label>
         <label>Vigente desde
-            <input type="date" name="vigente_desde" value="<?= $e($hoje) ?>" required>
+            <input type="date" name="vigente_desde" required
+                   value="<?= $e($velho('vigente_desde', $hoje)) ?>">
         </label>
         <button type="submit">Registrar renda</button>
     </form>

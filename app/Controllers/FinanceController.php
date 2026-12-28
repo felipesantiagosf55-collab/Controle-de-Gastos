@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\AuthMiddleware;
 use App\Core\Csrf;
+use App\Core\Digitado;
 use App\Core\Entrada;
 use App\Core\Flash;
 use App\Core\Request;
@@ -67,6 +68,13 @@ final class FinanceController
         // salvo e nada era dito — o formulário voltava limpo, sem explicação.
         if ($erros !== []) {
             Flash::erros($erros);
+
+            Digitado::guardar([
+                'descricao' => $request->input('descricao'),
+                'valor' => $request->input('valor'),
+                'categoria_id' => $request->input('categoria_id'),
+                'dia_vencimento' => $request->input('dia_vencimento'),
+            ]);
             Response::redirect('/despesas-fixas');
         }
 
@@ -165,6 +173,11 @@ final class FinanceController
 
         if ($erros !== []) {
             Flash::erros($erros);
+
+            Digitado::guardar([
+                'valor' => $request->input('valor'),
+                'vigente_desde' => $request->input('vigente_desde'),
+            ]);
 
             return null;
         }

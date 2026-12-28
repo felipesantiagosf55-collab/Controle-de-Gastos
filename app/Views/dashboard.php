@@ -97,7 +97,8 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
                                                     <input name="descricao" required maxlength="150" value="<?= $e($linha['descricao']) ?>">
                                                 </label>
                                                 <label>Valor
-                                                    <input name="valor" required value="<?= $e(number_format((float) $linha['valor'], 2, ',', '')) ?>">
+                                                    <input name="valor" required inputmode="decimal"
+                                                           value="<?= $e(number_format((float) $linha['valor'], 2, ',', '')) ?>">
                                                 </label>
                                                 <label>Data
                                                     <input type="date" name="data" required value="<?= $e($linha['data']) ?>">
@@ -220,6 +221,23 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
     </section>
 
     <?php if (!$mesFechado): ?>
+        <?php
+        // Depois de um erro, o formulário volta com o que foi digitado. Sem
+        // isto a mensagem "informe um valor maior que zero" chega num
+        // formulário em branco, e quem errou um campo redigita os quatro.
+        $digitado = \App\Core\Digitado::existe();
+        $velho = static fn (string $campo, string $padrao = ''): string
+            => \App\Core\Digitado::de($campo, $padrao);
+        $categoriaMarcada = $digitado
+            ? (int) $velho('categoria_id')
+            : (int) $categoriaSugerida;
+
+        // Voltando de um erro, o cursor NÃO vai para a Descrição. Ela costuma
+        // estar certa — quem errou foi outro campo —, e levar o cursor para
+        // longe do problema faz a pessoa tabular por cima do que já acertou.
+        // Depois de um lançamento bem-sucedido é o contrário: o campo está
+        // vazio e é por ele que a próxima compra começa.
+        ?>
         <form method="post" action="/gastos" class="form-card" id="novo-gasto">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
             <label>Categoria
@@ -229,7 +247,7 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
                     <?php endif; ?>
                     <?php foreach ($categoriasVariaveis as $categoria): ?>
                         <option value="<?= $e($categoria['id']) ?>"
-                            <?= (int) $categoria['id'] === $categoriaSugerida ? 'selected' : '' ?>>
+                            <?= (int) $categoria['id'] === $categoriaMarcada ? 'selected' : '' ?>>
                             <?= $e($categoria['nome']) ?>
                         </option>
                     <?php endforeach; ?>
@@ -237,13 +255,16 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
             </label>
             <label>Descrição
                 <input name="descricao" required maxlength="150" placeholder="Ex.: Mercado da semana"
-                       data-foco-ao-voltar>
+                       value="<?= $e($velho('descricao')) ?>"
+                       <?= $digitado ? '' : 'data-foco-ao-voltar' ?>>
             </label>
             <label>Valor
-                <input name="valor" required placeholder="0,00" inputmode="decimal">
+                <input name="valor" required placeholder="0,00" inputmode="decimal"
+                       value="<?= $e($velho('valor')) ?>">
             </label>
             <label>Data
-                <input type="date" name="data" required value="<?= $e(date('Y-m-d')) ?>">
+                <input type="date" name="data" required
+                       value="<?= $e($velho('data', date('Y-m-d'))) ?>">
             </label>
             <button type="submit">Adicionar gasto</button>
         </form>

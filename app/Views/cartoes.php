@@ -34,16 +34,25 @@ $quando = static function (int $dias): string {
         nada disso é necessário para saber a data, e o que não é guardado não vaza.
     </p>
 
+<?php
+// Depois de um erro o formulário volta com o que foi digitado: a mensagem
+// aponta o campo errado, e os certos continuam preenchidos.
+$velho = static fn (string $campo, string $padrao = ''): string
+    => \App\Core\Digitado::de($campo, $padrao);
+?>
     <form method="post" action="/cartoes" class="form-card">
         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
         <label>Nome
-            <input name="nome" required maxlength="60" placeholder="Ex.: Nubank">
+            <input name="nome" required maxlength="60" placeholder="Ex.: Nubank"
+                   value="<?= $e($velho('nome')) ?>">
         </label>
         <label>Fecha no dia
-            <input name="dia_fechamento" type="number" min="1" max="31" required inputmode="numeric" placeholder="5">
+            <input name="dia_fechamento" type="number" min="1" max="31" required inputmode="numeric"
+                   placeholder="5" value="<?= $e($velho('dia_fechamento')) ?>">
         </label>
         <label>Vence no dia
-            <input name="dia_vencimento" type="number" min="1" max="31" required inputmode="numeric" placeholder="10">
+            <input name="dia_vencimento" type="number" min="1" max="31" required inputmode="numeric"
+                   placeholder="10" value="<?= $e($velho('dia_vencimento')) ?>">
         </label>
         <button type="submit">Cadastrar cartão</button>
     </form>
