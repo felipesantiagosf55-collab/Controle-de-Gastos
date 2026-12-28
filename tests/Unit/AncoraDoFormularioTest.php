@@ -47,4 +47,36 @@ final class AncoraDoFormularioTest extends TestCase
         self::assertStringContainsString('data-foco-ao-voltar', $footer);
         self::assertStringContainsString("'#" . self::ANCORA . "'", $footer);
     }
+
+    /** O "+" da barra do celular aponta para a mesma âncora, de um terceiro arquivo. */
+    public function testOMaisDoCelularApontaParaAAncora(): void
+    {
+        self::assertStringContainsString(
+            'href="/dashboard#' . self::ANCORA . '"',
+            $this->ler('app/Views/partials/sidebar.php')
+        );
+    }
+
+    /**
+     * Estando já no painel, o clique no "+" não navega — o navegador não faz
+     * nada com um link para a mesma URL e a mesma âncora. Quem rola e põe o
+     * cursor nesse caso é o script, pela classe .lancar.
+     */
+    public function testOScriptAlcancaOMaisPelaClasse(): void
+    {
+        self::assertStringContainsString('class="lancar"', $this->ler('app/Views/partials/sidebar.php'));
+
+        $footer = $this->ler('app/Views/partials/footer.php');
+        self::assertStringContainsString('.barra-celular .lancar', $footer);
+        self::assertStringContainsString("getElementById('" . self::ANCORA . "')", $footer);
+    }
+
+    /** O anel do "+" é a marca que o distingue do bloco sólido do item atual. */
+    public function testOEstiloDoMaisExiste(): void
+    {
+        self::assertStringContainsString(
+            '.barra-celular .lancar .icone',
+            $this->ler('public/css/style.css')
+        );
+    }
 }

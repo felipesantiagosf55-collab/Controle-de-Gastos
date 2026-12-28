@@ -136,14 +136,34 @@ $naFolha = ['/despesas-fixas', '/renda', '/categorias', '/importar', '/exportar'
 $rotulos = array_merge(...$grupos);
 $estouNaFolha = in_array($caminhoAtual, $naFolha, true);
 $iconeMais = '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>';
+$iconeLancar = '<path d="M12 5v14M5 12h14"/>';
+?>
+<?php
+/**
+ * O "+" fica no meio da barra, não na ponta: é o alcance natural do polegar,
+ * e lançar é de longe o que mais se faz aqui.
+ *
+ * Ele não é um destino como os outros quatro — é uma ação. Sem cor de
+ * destaque para gastar (a paleta é tinta sobre papel, e as cores --c-* são
+ * identidade de categoria), a diferença se faz pelo TIPO de marca: o item
+ * atual é um bloco sólido ("você está aqui"), o "+" é um anel vazado
+ * ("isto faz algo"). E o rótulo é um verbo entre substantivos.
+ */
 ?>
 <nav class="barra-celular" aria-label="Menu do celular">
+    <?php $posicao = 0; ?>
     <?php foreach ($principais as $href => $rotulo): ?>
         <?php $aqui = $caminhoAtual === $href; ?>
         <a href="<?= $e($href) ?>"<?= $aqui ? ' class="ativo" aria-current="page"' : '' ?>>
             <span class="icone"><?= $svg($icones[$href]) ?></span>
             <span class="rotulo-celular"><?= $e($rotulo) ?></span>
         </a>
+        <?php if (++$posicao === 2): ?>
+            <a class="lancar" href="/dashboard#novo-gasto" title="Lançar um gasto">
+                <span class="icone"><?= $svg($iconeLancar) ?></span>
+                <span class="rotulo-celular">Lançar</span>
+            </a>
+        <?php endif; ?>
     <?php endforeach; ?>
 
     <button type="button" id="abrir-mais"<?= $estouNaFolha ? ' class="ativo"' : '' ?>

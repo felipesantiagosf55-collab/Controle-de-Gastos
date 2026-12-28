@@ -1410,6 +1410,13 @@ button.destrutivo:hover {
     font-weight: 500;
     line-height: 1;
     letter-spacing: 0.01em;
+
+    /* Com cinco itens, num telefone de 320px cada fatia tem ~53px e "Este
+       mês" quebrava em duas linhas, deixando aquele item mais alto que os
+       outros. Os rótulos somados dão 209px numa barra de 284px úteis: cabem
+       lado a lado, só não cabem dentro da própria fatia. Então a quebra é
+       que estava errada, não o tamanho. */
+    white-space: nowrap;
 }
 
 /* Mesma ideia da barra lateral: o item atual é o único bloco sólido, e é
@@ -1421,6 +1428,25 @@ button.destrutivo:hover {
     height: 1.75rem;
     background: var(--tinta);
     border-radius: 0.875rem;
+    color: var(--carta);
+}
+
+/* O "+" é ação, não destino, e a barra diz isso pelo tipo de marca: o item
+   atual é um bloco SÓLIDO ("você está aqui"), o "+" é um anel VAZADO ("isto
+   faz algo"). Não há cor de destaque a gastar — a paleta é tinta sobre papel,
+   e as --c-* são identidade de categoria, então usar uma aqui mentiria. */
+.barra-celular .lancar { color: var(--tinta); }
+.barra-celular .lancar .icone {
+    width: 1.875rem;
+    height: 1.875rem;
+    border: 1.5px solid var(--tinta);
+    border-radius: 50%;
+}
+
+/* Quando o dedo encosta, o anel enche: a confirmação de que pegou vem da
+   mesma marca que o distingue, em vez de um cinza genérico. */
+.barra-celular .lancar:active .icone {
+    background: var(--tinta);
     color: var(--carta);
 }
 

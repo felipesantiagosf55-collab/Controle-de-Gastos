@@ -320,5 +320,44 @@
                 });
             })();
 
+
+            /* O "+" da barra do celular aponta para /dashboard#novo-gasto, e
+               de outra tela o navegador resolve tudo sozinho.
+
+               Estando JÁ no painel, não: clicar num link para a mesma URL com
+               a mesma âncora não faz nada — nem rola, nem dispara o script
+               acima. E é aí que o "+" mais serve, porque lançar a segunda
+               compra é exatamente ficar no painel. Então, nesse caso, o
+               trabalho é feito aqui. */
+            (function () {
+                var botao = document.querySelector('.barra-celular .lancar');
+                if (!botao) { return; }
+
+                botao.addEventListener('click', function (evento) {
+                    var alvo = document.getElementById('novo-gasto');
+                    if (!alvo || window.location.pathname !== '/dashboard') { return; }
+
+                    evento.preventDefault();
+
+                    alvo.scrollIntoView({
+                        block: 'start',
+                        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                            ? 'auto'
+                            : 'smooth'
+                    });
+
+                    /* O foco vai para o primeiro campo vazio: estando o
+                       formulário já preenchido pela metade, mandar o cursor
+                       para a Descrição apagaria o lugar onde a pessoa parou. */
+                    var campos = alvo.querySelectorAll('input[name], select[name]');
+                    for (var i = 0; i < campos.length; i++) {
+                        if (campos[i].type !== 'hidden' && campos[i].value === '') {
+                            campos[i].focus({ preventScroll: true });
+                            return;
+                        }
+                    }
+                });
+            })();
+
         </script>
     </body></html>

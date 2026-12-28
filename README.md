@@ -168,6 +168,51 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### O "+" da barra do celular
+
+Lançar é o que mais se faz no app, e no celular era o que estava mais longe:
+abrir o painel, rolar 1,2 telas, achar o formulário. O "+" encurta isso para um
+toque, de qualquer tela.
+
+Ele fica **no meio** da barra, que é o alcance natural do polegar.
+
+#### Anel, não bloco
+
+O "+" não é um destino como os outros quatro itens — é uma ação. Não havia cor
+de destaque para gastar nisso: a paleta é tinta sobre papel, e as `--c-*` são
+identidade de categoria, então pintar o "+" com uma delas mentiria sobre o que
+aquela cor significa no resto do app.
+
+A diferença se faz pelo **tipo de marca**:
+
+| | Marca | Lê-se como |
+|---|---|---|
+| Item atual | bloco sólido atrás do ícone | você está aqui |
+| `+` | anel vazado | isto faz algo |
+
+E o rótulo é um verbo ("Lançar") entre substantivos ("Este mês", "Histórico",
+"Cartões", "Mais").
+
+#### Estando já no painel
+
+De outra tela o `href="/dashboard#novo-gasto"` resolve tudo sozinho. Estando
+**já** no painel, não: clicar num link para a mesma URL com a mesma âncora não
+faz nada — nem rola, nem dispara o script do foco. E é justamente aí que o "+"
+mais serve, porque lançar a segunda compra é exatamente ficar no painel. Nesse
+caso quem rola e põe o cursor é o script.
+
+O cursor vai para o primeiro campo **vazio**, não para a Descrição: com o
+formulário preenchido pela metade, mandar o cursor para o começo apagaria o
+lugar onde a pessoa parou.
+
+#### O quinto item e o telefone estreito
+
+Com cinco itens, num telefone de 320px cada fatia tem ~53px e "Este mês"
+quebrava em duas linhas, deixando aquele item mais alto que os outros. Os
+rótulos somados dão 209px numa barra de 284px úteis: eles cabem lado a lado, só
+não cabem dentro da própria fatia. Então o errado era a quebra, não o tamanho —
+daí o `white-space: nowrap`.
+
 ### Errar não apaga o que você digitou
 
 No padrão post/redirect/get a resposta de um erro é um redirect, e um redirect
