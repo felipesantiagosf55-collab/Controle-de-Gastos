@@ -33,7 +33,12 @@ final class GastoController
             Flash::sucesso('Gasto adicionado.');
         }
 
-        Response::redirect('/dashboard');
+        // De volta ao formulário, não ao topo. O formulário fica depois do
+        // saldo e dos dois gráficos — 1,2 telas abaixo no celular —, então sem
+        // a âncora quem lança cinco compras de uma nota rola isso cinco vezes.
+        // Vale igual no erro: a mensagem fala do formulário, e ela precisa
+        // aparecer com ele à vista.
+        Response::redirect('/dashboard#novo-gasto');
     }
 
     public function update(Request $request): void

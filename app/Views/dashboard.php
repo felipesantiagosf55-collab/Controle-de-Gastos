@@ -21,6 +21,7 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, '
 $moeda = static fn (float $v): string => 'R$ ' . number_format($v, 2, ',', '.');
 
 $mes = $mes ?? date('Y-m');
+$categoriaSugerida = $categoriaSugerida ?? null;
 $mesFechado = $mesFechado ?? false;
 $gastos = $gastos ?? [];
 $rendaAtual = (float) ($rendaAtual ?? 0);
@@ -219,7 +220,7 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
     </section>
 
     <?php if (!$mesFechado): ?>
-        <form method="post" action="/gastos" class="form-card">
+        <form method="post" action="/gastos" class="form-card" id="novo-gasto">
             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
             <label>Categoria
                 <select name="categoria_id" required>
@@ -227,12 +228,16 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
                         <option value="">Crie uma categoria primeiro</option>
                     <?php endif; ?>
                     <?php foreach ($categoriasVariaveis as $categoria): ?>
-                        <option value="<?= $e($categoria['id']) ?>"><?= $e($categoria['nome']) ?></option>
+                        <option value="<?= $e($categoria['id']) ?>"
+                            <?= (int) $categoria['id'] === $categoriaSugerida ? 'selected' : '' ?>>
+                            <?= $e($categoria['nome']) ?>
+                        </option>
                     <?php endforeach; ?>
                 </select>
             </label>
             <label>Descrição
-                <input name="descricao" required maxlength="150" placeholder="Ex.: Mercado da semana">
+                <input name="descricao" required maxlength="150" placeholder="Ex.: Mercado da semana"
+                       data-foco-ao-voltar>
             </label>
             <label>Valor
                 <input name="valor" required placeholder="0,00" inputmode="decimal">

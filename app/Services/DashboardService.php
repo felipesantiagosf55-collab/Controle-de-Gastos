@@ -22,7 +22,8 @@ final class DashboardService
      * sempre negativo, varria todos os lançamentos do usuário a cada carga da
      * página — e nem era exibido, porque a view calcula o saldo por conta.
      *
-     * @return array{mes: string, mesFechado: bool, gastos: list<array<string, mixed>>}
+     * @return array{mes: string, mesFechado: bool, gastos: list<array<string, mixed>>,
+     *               categoriaSugerida: int|null}
      */
     public function data(int $userId): array
     {
@@ -32,6 +33,11 @@ final class DashboardService
             'mes' => $mes,
             'mesFechado' => $this->historico->mesEstaFechado($userId, $mes),
             'gastos' => $this->lancamentos->doMes($userId, $mes),
+
+            // Qual categoria já vem escolhida no formulário. Lançar as compras
+            // de uma nota é lançar várias na mesma categoria seguidas; sem
+            // isto, cada uma recomeça na primeira da lista.
+            'categoriaSugerida' => $this->lancamentos->ultimaCategoriaUsada($userId),
         ];
     }
 }

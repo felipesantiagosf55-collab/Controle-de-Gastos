@@ -288,5 +288,37 @@
                 });
             })();
 
+
+            /* Depois de lançar um gasto o servidor manda de volta para
+               #novo-gasto. O navegador rola até lá sozinho; o que falta é o
+               cursor, para a próxima compra da mesma nota ser só digitar.
+
+               Só com a âncora presente, nunca numa visita comum: dar foco a um
+               campo de texto ao abrir a página escancara o teclado do celular
+               por cima de tudo que a pessoa veio ler. */
+            (function () {
+                if (window.location.hash !== '#novo-gasto') { return; }
+
+                var campo = document.querySelector('[data-foco-ao-voltar]');
+                if (!campo) { return; }
+
+                /* Dois quadros de espera, e eles são necessários.
+
+                   Este script roda no fim do body, mas o navegador trata o
+                   fragmento DEPOIS disso: ao navegar para uma âncora ele mexe
+                   no foco por conta própria, e apagava o nosso. Focar na hora
+                   dava foco nenhum — medido, não suposto. Esperar um quadro
+                   deixa o navegador rolar e mexer no foco primeiro; o segundo
+                   garante que já terminou.
+
+                   preventScroll porque a página já está na âncora; um segundo
+                   pulo por conta do foco só embaralharia a tela. */
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(function () {
+                        campo.focus({ preventScroll: true });
+                    });
+                });
+            })();
+
         </script>
     </body></html>

@@ -129,6 +129,36 @@ final class PdoLancamentoRepository
     }
 
     /**
+     * A categoria do último gasto que o usuário lançou à mão.
+     *
+     * Sai do banco, e não da sessão, de propósito: "a categoria que usei por
+     * último" é um fato que o banco já conhece. Tirando dele, a sugestão
+     * sobrevive ao logout e acompanha a pessoa para outro aparelho, sem coluna
+     * nova nem estado de sessão para manter em dia.
+     *
+     * `despesa_fixa_id IS NULL` porque o lançamento gerado por despesa fixa não
+     * foi uma escolha de ninguém: sugerir "Aluguel" só porque o mês virou
+     * atrapalharia justamente quem está lançando a compra do mercado.
+     */
+    public function ultimaCategoriaUsada(int $userId): ?int
+    {
+        $statement = $this->pdo->prepare(
+            "SELECT l.categoria_id
+               FROM lancamentos l
+               JOIN categorias c ON c.id = l.categoria_id
+              WHERE l.usuario_id = ? AND l.tipo = 'gasto'
+                AND l.despesa_fixa_id IS NULL AND c.tipo = 'variavel'
+                AND c.arquivada = 0
+              ORDER BY l.id DESC
+              LIMIT 1"
+        );
+        $statement->execute([$userId]);
+        $id = $statement->fetchColumn();
+
+        return $id === false ? null : (int) $id;
+    }
+
+    /**
      * Um gasto variável editável.
      *
      * Exclui de propósito os gerados por despesa fixa (`despesa_fixa_id`

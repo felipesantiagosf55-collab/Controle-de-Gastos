@@ -168,6 +168,39 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Lançar vários seguidos
+
+Lançar um gasto é o que mais se faz no app, e o formulário fica depois do saldo
+e dos dois gráficos — no celular, 1,2 telas abaixo. Duas decisões cuidam disso:
+
+**O envio volta para o formulário, não para o topo.** O redirect vai para
+`/dashboard#novo-gasto`. Sem a âncora, quem lança as cinco compras de uma nota
+rolava 1,2 telas cinco vezes. Vale também no erro: a mensagem fala do
+formulário, então ele precisa estar à vista quando ela aparece.
+
+O cursor vai para a Descrição, mas **só quando a âncora está na URL** — isto é,
+voltando de um envio. Numa visita comum, dar foco a um campo de texto
+escancararia o teclado do celular por cima do que a pessoa veio ler.
+
+O foco espera dois quadros. O script roda no fim do `body`, mas o navegador
+trata o fragmento *depois* disso e mexe no foco por conta própria: focar na hora
+resultava em foco nenhum. Isso foi medido, não suposto.
+
+> O `id` na view e a âncora no controller são um acoplamento que nada mais liga.
+> Se alguém renomear um dos dois, o navegador não reclama — só abre a página no
+> topo, que é o bug de volta e calado. Por isso há teste conferindo os dois.
+
+**A categoria já vem escolhida: a última que você usou.** Lançar as compras de
+uma nota é lançar várias na mesma categoria seguidas; sem isso, cada uma
+recomeça na primeira da lista.
+
+A sugestão sai de uma consulta ao banco, não da sessão: "a categoria que usei
+por último" é um fato que o banco já conhece. Assim ela sobrevive ao logout e
+acompanha você para outro aparelho, sem coluna nova nem estado de sessão para
+manter em dia. Ficam de fora os lançamentos gerados por despesa fixa — esses não
+foram escolha de ninguém, e sugerir "Aluguel" só porque o mês virou atrapalharia
+quem está lançando a compra do mercado.
+
 ### Mensagem que some e aviso que fica
 
 Há dois tipos de recado na tela, e eles não se parecem porque não são a mesma coisa.

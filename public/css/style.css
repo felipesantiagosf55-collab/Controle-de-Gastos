@@ -1618,3 +1618,7 @@ button.destrutivo:hover {
        demais para acertar com o dedo. */
     .agenda-link { flex-direction: column; align-items: stretch; }
 }
+
+/* A âncora #novo-gasto encosta o formulário no topo da janela. Um respiro
+   mantém visível a borda do cartão acima, que é o que diz onde ele começa. */
+#novo-gasto { scroll-margin-top: 1rem; }
