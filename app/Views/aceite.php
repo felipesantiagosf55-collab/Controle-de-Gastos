@@ -3,6 +3,9 @@ $title = 'Aceite dos termos';
 
 // Sem barra lateral nem barra de baixo: ver a nota em partials/header.php.
 $semNavegacao = true;
+
+// E sem o aviso de cookies: esta tela já pede uma decisão. Ver partials/footer.php.
+$semAvisoCookies = true;
 require __DIR__ . '/partials/header.php';
 
 use App\Core\Termos;

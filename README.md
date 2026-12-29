@@ -259,10 +259,21 @@ entrada mal escrita não protege nada e parece que protege.
 A comparação de rota é exata, não "começa com" — liberar `/perfil` não pode
 abrir `/perfil/senha` junto.
 
-**A tela não desenha a navegação.** Com quase toda rota voltando para o próprio
-aviso, um menu ali seria feito de itens que não levam a lugar nenhum: parece
-saída e não é. O layout ganhou `$semNavegacao`, a mesma tela nua que o login
-usa, e as saídas que funcionam ficam no corpo da página.
+**A tela não desenha a navegação, nem o aviso de cookies.** Com quase toda rota
+voltando para o próprio aviso, um menu ali seria feito de itens que não levam a
+lugar nenhum: parece saída e não é. O layout ganhou `$semNavegacao`, a mesma
+tela nua que o login usa, e as saídas que funcionam ficam no corpo da página.
+
+`$semAvisoCookies` cala o banner na mesma tela. Duas perguntas de consentimento
+disputando o mesmo espaço fazem a pessoa responder a primeira que atrapalha, e
+no celular o aviso cobria justamente a lista de saídas de quem não quer
+concordar. Não é supressão: a escolha é adiada, e o banner reaparece na tela
+seguinte com a resposta ainda em aberto.
+
+O gancho `window.cookiesNaoEssenciais` continua existindo nessa tela, porque o
+script o define ANTES de procurar o elemento e só então desiste. Há um teste
+sobre essa ordem — invertê-la deixaria uma tela sem o gancho, e o dia em que
+algo não essencial entrar é exatamente o dia em que isso importaria.
 
 **O aceite antigo não é apagado quando um novo chega.** Os registros se
 acumulam, então dá para dizer a que texto a pessoa disse sim e quando. Um

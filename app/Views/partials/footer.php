@@ -16,8 +16,18 @@
 <?php
     /* Aviso de cookies. Nasce escondido e sem [hidden] removido pelo PHP: quem
        decide se aparece é o script, lendo o localStorage. Assim quem já
-       respondeu não vê o aviso piscar na tela a cada página. */
+       respondeu não vê o aviso piscar na tela a cada página.
+
+       $semAvisoCookies cala o aviso numa tela que já está pedindo outra
+       decisão -- hoje, a de aceite. Duas perguntas de consentimento disputando
+       a mesma tela fazem a pessoa responder a primeira que atrapalha, e no
+       celular o aviso cobria justamente as saídas de quem não quer concordar.
+       Não é supressão: a escolha é só adiada para a próxima tela.
+
+       O gancho window.cookiesNaoEssenciais continua existindo aqui, porque o
+       script o define ANTES de procurar o elemento e desiste se não achar. */
 ?>
+<?php if (empty($semAvisoCookies)): ?>
         <div class="aviso-cookies" id="aviso-cookies" role="region" aria-label="Aviso de cookies" hidden>
             <p>
                 Este site usa um cookie para manter você conectado, e nenhum de
@@ -29,6 +39,7 @@
                 <button type="button" data-cookies="aceitar">Aceitar todos</button>
             </div>
         </div>
+<?php endif; ?>
         <script>
             (function () {
                 /* Agora há DOIS botões de tema: o da barra lateral e o da
