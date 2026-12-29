@@ -68,6 +68,13 @@
     --carta:        #ffffff;
     --tinta:        #22252b;
     --tinta-media:  #595f68;
+    /* ATENÇÃO: a fraca NÃO serve de cor de texto. Medida contra as duas
+       superfícies desta folha, ela dá 3,2:1 no cartão e 3,1:1 na página, e
+       texto pede 4,5:1. (Acima de 3:1 ela passaria em texto GRANDE, mas não
+       há texto grande em cinza aqui: os usos eram todos de 13 a 15px.) Para
+       texto secundário, --tinta-media: 6,4:1 e 6,2:1. A fraca fica para o
+       que não é texto — contorno, fundo, separador.
+       Há teste prendendo isso: BlocoPorCartaoTest. */
     --tinta-fraca:  #8a9099;
     --regua:        #e6e2da;
     --regua-forte:  #d6d1c7;
@@ -154,6 +161,8 @@
     --carta:        #232120;
     --tinta:        #eceae6;
     --tinta-media:  #a8a49d;
+    /* Mesma regra do tema claro: aqui a fraca dá 3,8:1 e 4,0:1, também
+       abaixo de 4,5:1. Não é cor de texto. */
     --tinta-fraca:  #7d7a74;
     --regua:        #332f2b;
     --regua-forte:  #45413b;
@@ -210,6 +219,8 @@
     --carta:        #232120;
     --tinta:        #eceae6;
     --tinta-media:  #a8a49d;
+    /* Mesma regra do tema claro: aqui a fraca dá 3,8:1 e 4,0:1, também
+       abaixo de 4,5:1. Não é cor de texto. */
     --tinta-fraca:  #7d7a74;
     --regua:        #332f2b;
     --regua-forte:  #45413b;
@@ -761,7 +772,7 @@ a:hover { text-decoration-color: currentColor; }
 
 .grafico-vazio {
     margin: 2rem 0 1rem;
-    color: var(--tinta-fraca);
+    color: var(--tinta-media);
     font-size: 0.9375rem;
     text-align: center;
 }
@@ -813,7 +824,7 @@ th, td {
 th {
     padding-top: 0.7rem;
     padding-bottom: 0.7rem;
-    color: var(--tinta-fraca);
+    color: var(--tinta-media);
     font-size: 0.8125rem;
     font-weight: 500;
 }
@@ -845,11 +856,11 @@ td.dia {
 
 .vazio {
     padding: 2.5rem 1.5rem;
-    color: var(--tinta-fraca);
+    color: var(--tinta-media);
     text-align: center;
 }
 
-tr.arquivada td { color: var(--tinta-fraca); }
+tr.arquivada td { color: var(--tinta-media); }
 
 /* Identidade da categoria: a bolinha acompanha o nome escrito, nunca sozinha. */
 .bolinha {
@@ -997,7 +1008,7 @@ td.acoes:has(details[open]) form:has(button.perigo) {
 }
 td.acoes button.perigo {
     border-color: transparent;
-    color: var(--tinta-fraca);
+    color: var(--tinta-media);
 }
 td.acoes button.perigo:hover {
     background: var(--negativo-fundo);
@@ -1200,11 +1211,11 @@ td.acoes details[open] > .form-linha button {
     color: var(--aviso-tinta);
 }
 td.ciclo { color: var(--tinta-media); font-size: 0.9375rem; }
-td.ciclo small { color: var(--tinta-fraca); }
+td.ciclo small { color: var(--tinta-media); }
 
 /* ------------------------------------------------------ importar extrato */
 
-.dica { color: var(--tinta-fraca); font-size: 0.875rem; }
+.dica { color: var(--tinta-media); font-size: 0.875rem; }
 
 /* A tabela de revisão tem controles dentro das células; sem isto eles ficam
    com a altura de um formulário solto e a linha cresce o dobro. */

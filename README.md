@@ -168,6 +168,53 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### O cinza que não servia para texto
+
+O commit anterior corrigiu o contraste de um bloco novo e deixou anotado que
+`--tinta-fraca` era usada como cor de texto em outros pontos. Esta é a passada
+nesses pontos — e eram **sete**, não os cinco que eu tinha contado de cabeça:
+faltavam o `th` de todas as tabelas e o texto do botão de excluir.
+
+Medido contra as duas superfícies da folha, nos dois temas:
+
+| token | claro (cartão / página) | escuro (cartão / página) |
+|---|---|---|
+| `--tinta-fraca` | 3,22:1 / 3,08:1 | 3,75:1 / 4,03:1 |
+| `--tinta-media` | 6,44:1 / 6,17:1 | 6,46:1 / 6,94:1 |
+| `--tinta` | 15,36:1 / 14,72:1 | 13,34:1 / 14,33:1 |
+
+A fraca falha os 4,5:1 **nos dois temas** — o escuro chega mais perto, mas não
+passa. Os sete usos foram para `--tinta-media`:
+
+| onde | o que é |
+|---|---|
+| `th` | cabeçalho de toda tabela do site |
+| `.dica` | texto de ajuda sob os formulários |
+| `.vazio` | "nada lançado neste mês" |
+| `.grafico-vazio` | gráfico sem dados |
+| `tr.arquivada td` | linha de categoria arquivada |
+| `td.acoes button.perigo` | o rótulo "Excluir" |
+| `td.ciclo small` | "(em 16 dias)" na tela de cartões |
+
+#### O que isso não estragou
+
+A preocupação legítima era achatar a hierarquia: se tudo que era fraco vira
+médio, texto secundário deixa de parecer secundário. Não acontece, porque os
+degraus continuam distantes — a linha arquivada ficou em 6,44:1 contra 15,36:1
+de uma linha normal, ainda claramente mais apagada, só que agora legível.
+Conferido na tela, nos dois temas.
+
+A fraca continua existindo, para o que não é texto: o contorno do avatar no
+hover e um fundo de separador, onde 3:1 basta.
+
+#### A exceção que eu não abri
+
+Acima de 3:1, aquele cinza passaria em **texto grande** (24px, ou 18,66px em
+negrito). Não há texto grande em cinza nesta folha — os sete usos eram de 13 a
+15px —, então a regra que entrou é simples: a fraca não é cor de texto. O
+teste em `PaletaTest` falha se um `color: var(--tinta-fraca)` voltar, e o
+comentário dele diz que o lugar de abrir a exceção é ali, de propósito.
+
 ### Gasto por cartão, e a soma fecha
 
 Com o vínculo gravado, o dashboard mostra onde o gasto do mês foi parar:
