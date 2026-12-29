@@ -132,8 +132,12 @@ $velho = static fn (string $campo, string $padrao = ''): string
                                         </button>
                                     </form>
 
+                                    <?php // O nome sai por data-, e não por string de JavaScript: $e() vira
+                                          // apóstrofo em &#039;, o HTML decodifica de volta para ' e isso
+                                          // fechava a string — "Pai's cartão" apagava no primeiro clique,
+                                          // sem diálogo nenhum. Medido, não suposto. ?>
                                     <form method="post" action="/cartoes/<?= $e($cartao['id']) ?>/excluir" class="form-linha"
-                                          onsubmit="return confirm('Excluir o cartão <?= $e($cartao['nome']) ?>?');">
+                                          data-confirmar="Excluir o cartão &quot;<?= $e($cartao['nome']) ?>&quot;? Os lançamentos importados dele continuam.">
                                         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
                                         <button type="submit">Excluir</button>
                                     </form>

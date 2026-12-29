@@ -168,6 +168,77 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### A confirmação diz o que vai sumir
+
+Quatro das cinco perguntavam "Excluir esta categoria?", "Excluir este gasto?",
+"Excluir esta renda?" — numa tabela de onze categorias isso não diz nada: a
+pessoa confirma sem saber em qual linha clicou. Agora cada pergunta nomeia o
+alvo, com os valores da própria linha:
+
+| tela | pergunta |
+|---|---|
+| painel | Excluir "Mercado da semana", de R$ 120,00? |
+| categorias | Excluir a categoria "Lazer d'Ana"? |
+| despesas fixas | Excluir a despesa fixa "Aluguel do Pai's", de R$ 1.200,00? Os lançamentos que ela já gerou continuam. |
+| renda | Excluir a renda de R$ 4.200,00, vigente desde 01/09/2026? Os meses já fechados continuam como estão. |
+| cartões | Excluir o cartão "Nubank"? Os lançamentos importados dele continuam. |
+
+As frases sobre o que **não** some são verdade conferida, não tranquilizo:
+excluir despesa fixa é um `DELETE` só em `despesas_fixas`, e
+`lancamentos.despesa_fixa_id` é `ON DELETE SET NULL` — o lançamento fica e só
+perde o vínculo. `lancamentos` não tem `cartao_id` nenhum, então apagar cartão
+não encosta em lançamento importado. Categoria não precisa dessa linha: excluir
+só passa em categoria sem uso, e com histórico o servidor recusa e manda
+arquivar.
+
+#### O apóstrofo apagava sem perguntar
+
+A única confirmação que já nomeava o alvo era também a única que podia parar de
+confirmar, e foi isto que apareceu ao conferir:
+
+```html
+onsubmit="return confirm('Excluir o cartão <?= $e($cartao['nome']) ?>?');"
+```
+
+`$e()` é `htmlspecialchars` com `ENT_QUOTES`, então um apóstrofo no nome vira
+`&#039;`. O HTML decodifica a entidade **antes** de o JavaScript ser compilado,
+o `'` reaparece no meio do literal e fecha a string. Medido na mesma página, com
+dois cartões lado a lado:
+
+| nome do cartão | handler compila | confirma antes de apagar |
+|---|---|---|
+| `Cartao comum` | sim | sim |
+| `Pai's cartao` | **não** (`onsubmit` vira `null`) | **não — apaga no primeiro clique** |
+
+Por isso o texto saiu do JavaScript e foi para `data-confirmar`: em atributo
+`data-` há uma camada de decodificação só, e o valor chega ao script como
+**texto**, nunca como código. Um handler delegado no rodapé lê
+`form.dataset.confirmar` e cancela o envio quando a resposta é não.
+
+#### No submit, não no clique
+
+De quebra, as quatro antigas estavam no `onclick` do botão. Enter dentro do
+formulário também envia, e por ali passava reto, sem confirmação. O handler
+escuta `submit` do formulário, que é o evento que realmente importa.
+
+Conferido no app rodando, com `window.confirm` substituído para não travar o
+navegador:
+
+| ação | pergunta | impede o envio |
+|---|---|---|
+| Cancelar | sim | sim |
+| OK | sim | não |
+| formulário sem `data-confirmar` | — | não |
+
+#### O teste que impede a volta
+
+`ConfirmacaoDeExclusaoTest` varre as views, acha todo `<form>` que aponta para
+`/excluir` e exige `data-confirmar` em cada um — a exceção declarada é
+`/perfil/excluir`, que tem os dois freios próprios (senha e digitar `EXCLUIR`) e
+não usa diálogo. Também proíbe `confirm(` nas views, para o apóstrofo não
+voltar. Confirmei que ele falha de verdade: removendo um `data-confirmar`, a
+suíte acusa.
+
 ### A sessão não sobrevive mais à conta
 
 Apagar a linha em `usuarios` não apagava sessão nenhuma. Quem estava dentro

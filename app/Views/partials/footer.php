@@ -359,5 +359,30 @@
                 });
             })();
 
+            /* Confirmação de exclusão: o texto vem de data-confirmar, nunca de
+               uma string de JavaScript escrita no HTML.
+
+               A diferença não é de estilo. $e() é htmlspecialchars com
+               ENT_QUOTES, então um apóstrofo no nome vira &#039;; dentro de
+               onsubmit="…confirm('…&#039;…')" o HTML decodifica de volta para
+               ' ANTES de o JavaScript ser compilado, e a string fecha no meio.
+               O handler então nem compila, onsubmit vira null, e o formulário
+               envia sem perguntar nada: "Pai's cartão" apagava no primeiro
+               clique. Em data- há uma camada de decodificação só, e o valor
+               chega ao JavaScript como texto, não como código.
+
+               Fica no submit do formulário, e não no click do botão: Enter
+               dentro do formulário também envia, e no onclick isso passava
+               reto por cima da confirmação. */
+            (function () {
+                document.addEventListener('submit', function (evento) {
+                    var form = evento.target.closest('form[data-confirmar]');
+
+                    if (form && !window.confirm(form.dataset.confirmar)) {
+                        evento.preventDefault();
+                    }
+                });
+            })();
+
         </script>
     </body></html>

@@ -133,13 +133,14 @@ $velho = static fn (string $campo, string $padrao = ''): string
                                             <button type="submit">Salvar</button>
                                         </form>
                                     </details>
-                                    <form method="post" action="/despesas-fixas/<?= $e($item['id']) ?>/excluir">
+                                    <?php // "continuam" é verdade conferida, não suposição: excluir é um
+                                          // DELETE só em despesas_fixas, e lancamentos.despesa_fixa_id é
+                                          // ON DELETE SET NULL — o lançamento fica, só perde o vínculo. ?>
+                                    <form method="post" action="/despesas-fixas/<?= $e($item['id']) ?>/excluir"
+                                          data-confirmar="Excluir a despesa fixa &quot;<?= $e($item['descricao']) ?>&quot;, de <?= $e($moeda($item['valor'])) ?>? Os lançamentos que ela já gerou continuam.">
                                         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
                                         <input type="hidden" name="id" value="<?= $e($item['id']) ?>">
-                                        <button type="submit" class="perigo"
-                                                onclick="return confirm('Excluir esta despesa fixa? Os meses já fechados continuam como estão.')">
-                                            Excluir
-                                        </button>
+                                        <button type="submit" class="perigo">Excluir</button>
                                     </form>
                                 </td>
                             </tr>

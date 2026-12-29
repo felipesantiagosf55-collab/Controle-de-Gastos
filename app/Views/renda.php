@@ -83,9 +83,10 @@ $velho = static fn (string $campo, string $padrao = ''): string
                                             <button type="submit">Salvar</button>
                                         </form>
                                     </details>
-                                    <form method="post" action="/renda/<?= $e($renda['id']) ?>/excluir">
+                                    <form method="post" action="/renda/<?= $e($renda['id']) ?>/excluir"
+                                          data-confirmar="Excluir a renda de <?= $e($moeda($renda['valor'])) ?>, vigente desde <?= $e($dataBr($renda['vigente_desde'])) ?>? Os meses já fechados continuam como estão.">
                                         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-                                        <button type="submit" class="perigo" onclick="return confirm('Excluir esta renda?')">Excluir</button>
+                                        <button type="submit" class="perigo">Excluir</button>
                                     </form>
                                 </td>
                             </tr>

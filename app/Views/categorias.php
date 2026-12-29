@@ -119,9 +119,12 @@ $velho = static fn (string $campo, string $padrao = ''): string
                                             <button type="submit"><?= $categoria['arquivada'] ? 'Reativar' : 'Arquivar' ?></button>
                                         </form>
 
-                                        <form method="post" action="/categorias/<?= $e($categoria['id']) ?>/excluir">
+                                        <?php // Excluir só passa em categoria sem uso: com histórico o servidor
+                                              // recusa e manda arquivar, então aqui não há consequência a avisar. ?>
+                                        <form method="post" action="/categorias/<?= $e($categoria['id']) ?>/excluir"
+                                              data-confirmar="Excluir a categoria &quot;<?= $e($categoria['nome']) ?>&quot;?">
                                             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-                                            <button type="submit" class="perigo" onclick="return confirm('Excluir esta categoria?')">Excluir</button>
+                                            <button type="submit" class="perigo">Excluir</button>
                                         </form>
                                     </td>
                                 </tr>

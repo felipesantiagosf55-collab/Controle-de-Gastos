@@ -118,9 +118,10 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
                                                 <button type="submit">Salvar</button>
                                             </form>
                                         </details>
-                                        <form method="post" action="/gastos/<?= $e($linha['id']) ?>/excluir">
+                                        <form method="post" action="/gastos/<?= $e($linha['id']) ?>/excluir"
+                                              data-confirmar="Excluir &quot;<?= $e($linha['descricao']) ?>&quot;, de <?= $e($moeda((float) $linha['valor'])) ?>?">
                                             <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-                                            <button type="submit" class="perigo" onclick="return confirm('Excluir este gasto?')">Excluir</button>
+                                            <button type="submit" class="perigo">Excluir</button>
                                         </form>
                                     </td>
                                 <?php endif; ?>
