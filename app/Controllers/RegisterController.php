@@ -20,7 +20,11 @@ final class RegisterController
 
     public function show(): void
     {
-        $preenchido = ['nome' => Digitado::de('nome'), 'email' => Digitado::de('email')];
+        $preenchido = [
+            'nome' => Digitado::de('nome'),
+            'email' => Digitado::de('email'),
+            'aceite_termos' => Digitado::de('aceite_termos'),
+        ];
 
         Response::view('register', ['csrf' => Csrf::token(), 'old' => $preenchido]);
     }
@@ -38,18 +42,24 @@ final class RegisterController
         $senha = (string) $request->input('senha');
         $confirmacao = (string) $request->input('confirmar_senha');
 
-        $erros = $this->register->validate($nome, $email, $senha, $confirmacao);
+        // checkbox desmarcado não é enviado pelo navegador: a ausência do campo
+        // é a resposta "não aceitou".
+        $aceitouTermos = $request->input('aceite_termos') !== null;
+
+        $erros = $this->register->validate($nome, $email, $senha, $confirmacao, $aceitouTermos);
 
         if ($erros !== []) {
             Flash::erros($erros);
             // Nome e e-mail voltam; as duas senhas, nunca — Digitado recusa
             // qualquer campo com "senha" no nome, de propósito.
-            Digitado::guardar(['nome' => $nome, 'email' => $email]);
+            Digitado::guardar(['nome' => $nome, 'email' => $email, 'aceite_termos' => $aceitouTermos ? '1' : '']);
             Response::redirect('/registrar');
         }
 
-        $this->register->register($nome, $email, $senha);
-        $this->auth->login($email, $senha, (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+
+        $this->register->register($nome, $email, $senha, $ip);
+        $this->auth->login($email, $senha, $ip);
 
         Flash::sucesso('Conta criada. Bem-vindo!');
         Response::redirect('/dashboard');

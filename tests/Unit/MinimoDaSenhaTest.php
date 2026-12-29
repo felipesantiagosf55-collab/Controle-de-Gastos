@@ -49,7 +49,8 @@ final class MinimoDaSenhaTest extends TestCase
         /** @var CategoriaSeeder $seeder */
         $seeder = (new \ReflectionClass(CategoriaSeeder::class))->newInstanceWithoutConstructor();
 
-        $this->registro = new RegisterService($users, $seeder);
+        // null: este teste olha só o mínimo da senha, e não cria conta nenhuma.
+        $this->registro = new RegisterService($users, $seeder, null);
     }
 
     /** @return array<string, array{string, int, int}> senha, letras, bytes */
@@ -72,7 +73,7 @@ final class MinimoDaSenhaTest extends TestCase
         self::assertSame($letras, mb_strlen($senha), 'o caso de teste mede o que diz');
         self::assertSame($bytes, strlen($senha), 'o caso de teste mede o que diz');
 
-        $erros = $this->registro->validate('Fulano', 'f@teste.local', $senha, $senha);
+        $erros = $this->registro->validate('Fulano', 'f@teste.local', $senha, $senha, true);
 
         self::assertContains('A senha precisa ter pelo menos 8 caracteres.', $erros);
     }
@@ -91,7 +92,7 @@ final class MinimoDaSenhaTest extends TestCase
     {
         self::assertSame(8, mb_strlen($senha));
 
-        $erros = $this->registro->validate('Fulano', 'f@teste.local', $senha, $senha);
+        $erros = $this->registro->validate('Fulano', 'f@teste.local', $senha, $senha, true);
 
         self::assertNotContains('A senha precisa ter pelo menos 8 caracteres.', $erros);
     }

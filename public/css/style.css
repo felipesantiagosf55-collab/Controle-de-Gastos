@@ -1931,3 +1931,157 @@ button.destrutivo:hover {
 @media print {
     .guia { display: none; }
 }
+
+/* ==========================================================
+   Páginas legais, rodapé e aviso de cookies
+   ========================================================== */
+
+/* O rótulo do consentimento é a exceção no formulário: os outros são coluna
+   (texto em cima, campo embaixo), este é linha. `align-items: flex-start`
+   porque o texto quebra em duas linhas e a caixinha tem de ficar junto da
+   primeira, não centralizada no bloco. */
+.aceite {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    margin: 0.25rem 0 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    cursor: pointer;
+}
+.aceite input[type="checkbox"] {
+    flex: 0 0 auto;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-top: 0.1rem;
+    accent-color: var(--tinta);
+    cursor: pointer;
+}
+.aceite span { color: var(--tinta-media); }
+.aceite a { color: var(--tinta); }
+
+/* 46rem, e não os 1088px do .container: texto corrido a toda a largura da tela
+   dá linhas de 150 caracteres, e ninguém lê uma política assim. */
+.legal {
+    max-width: 46rem;
+}
+.legal h1 { margin-bottom: 0.25rem; }
+.legal h2 {
+    margin: 2.25rem 0 0.5rem;
+    font-size: 1.125rem;
+}
+.legal h3 {
+    margin: 1.5rem 0 0.4rem;
+    font-size: 1rem;
+    color: var(--tinta-media);
+}
+.legal p,
+.legal li { line-height: 1.65; }
+.legal ul { margin: 0.6rem 0; padding-left: 1.3rem; }
+.legal li { margin-bottom: 0.45rem; }
+.legal code {
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: var(--papel);
+    font-family: var(--mono);
+    font-size: 0.875em;
+}
+.legal-versao {
+    margin-top: 0;
+    color: var(--tinta-media);
+    font-size: 0.9375rem;
+}
+.legal-fim {
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--regua);
+    color: var(--tinta-media);
+    font-size: 0.9375rem;
+}
+
+.tabela-legal {
+    width: 100%;
+    margin: 0.75rem 0;
+    border-collapse: collapse;
+}
+.tabela-legal th,
+.tabela-legal td {
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--regua);
+    text-align: left;
+    vertical-align: top;
+    line-height: 1.55;
+}
+.tabela-legal th {
+    color: var(--tinta-media);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+/* O rodapé aparece em toda tela, logada ou não. */
+.rodape-legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    padding: 2rem 1.25rem 1.5rem;
+    color: var(--tinta-media);
+    font-size: 0.875rem;
+}
+.rodape-legal a {
+    color: var(--tinta-media);
+    text-decoration: none;
+}
+.rodape-legal a:hover { color: var(--tinta); text-decoration: underline; }
+
+.aviso-cookies {
+    position: fixed;
+    z-index: 40;
+    right: 1rem;
+    bottom: 1rem;
+    left: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    width: min(27rem, calc(100vw - 2rem));
+    padding: 1.1rem 1.2rem;
+    border: 1px solid var(--regua);
+    border-radius: var(--raio-painel);
+    background: var(--carta);
+    box-shadow: var(--vidro-sombra);
+}
+.aviso-cookies[hidden] { display: none; }
+.aviso-cookies p {
+    margin: 0;
+    color: var(--tinta-media);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+}
+.aviso-cookies-acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+.aviso-cookies button { padding: 0.5rem 0.9rem; font-size: 0.9375rem; }
+.aviso-cookies button.secundario {
+    background: transparent;
+    border-color: var(--regua-forte);
+    color: var(--tinta-media);
+}
+.aviso-cookies button.secundario:hover { background: var(--papel); color: var(--tinta); }
+
+@media (max-width: 48rem) {
+    /* Acima da barra de vidro, pela mesma conta do toast: ela ocupa ~52px mais
+       0.75rem de respiro, e 5.75rem passa por cima disso com folga. */
+    .aviso-cookies {
+        right: 0.75rem;
+        left: 0.75rem;
+        bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+        width: auto;
+    }
+    .rodape-legal { padding-bottom: 0.5rem; }
+}
+
+@media print {
+    .rodape-legal,
+    .aviso-cookies { display: none; }
+}

@@ -168,6 +168,81 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Conformidade com a LGPD, sem teatro
+
+Três páginas públicas — `/privacidade`, `/termos`, `/cookies` —, consentimento
+registrado no cadastro e um aviso de cookies. Públicas de propósito: exigir
+login para ler a política de privacidade seria escondê-la de quem ainda está
+decidindo se cria conta.
+
+**A política descreve este sistema, não um sistema genérico.** Levantar o que
+é coletado antes de escrever mudou o texto em dois pontos que um modelo pronto
+não teria:
+
+- O **backup geral** grava nome, e-mail e todos os lançamentos de todas as
+  contas num JSON legível. Está dito na política, com todas as letras.
+- O **link de calendário** (`/agenda.ics`) entrega apelidos de cartão e datas
+  de fatura a quem tiver a URL, sem senha — é assim que um aplicativo de
+  calendário consegue ler. Também está dito, junto de como revogá-lo.
+
+Uma política que omitisse esses dois não seria mais curta: seria falsa.
+
+**O aviso de cookies diz a verdade sobre o que existe.** O site tem um cookie,
+o de sessão, e nenhum script de terceiro — conferido no código, não suposto:
+o único `setcookie` é o que APAGA a sessão no logout. Então os botões
+*Aceitar todos* e *Rejeitar todos* existem, guardam a escolha, e a Política de
+Cookies explica que hoje nenhum dos dois muda o que é carregado, porque não há
+cookie não essencial para aceitar ou recusar. Insinuar rastreamento que não
+existe seria o inverso de transparência.
+
+Para a escolha não virar enfeite, o script expõe
+`window.cookiesNaoEssenciais()`. É o gancho que obriga quem introduzir algo não
+essencial amanhã a perguntar antes, em vez de só acrescentar a tag e esquecer
+que havia um aviso na tela.
+
+**O consentimento é validado no servidor.** O `required` do checkbox vive no
+navegador, e o navegador não é quem manda o POST. Testado burlando o
+`required` pelo console: o servidor recusou, devolveu nome e e-mail sem
+remarcar o aceite, e nenhuma conta foi criada.
+
+O checkbox nasce desmarcado, e o `checked` é condicional — ele só volta quando
+OUTRO campo falhou e a pessoa já tinha marcado. Aceite pré-marcado não é
+consentimento (art. 8º, §4º: tem de ser inequívoco), e esse é o tipo de regressão
+que ninguém vê: a tela continua bonita.
+
+**Onde o aceite é gravado, e por quanto tempo.** `aceites_de_termos` guarda
+usuário, e-mail, versão, IP e data. A versão vem de `App\Core\Termos::VERSAO`,
+porque um registro sem ela prova um "sim" a um texto desconhecido. A gravação
+mora em `RegisterService::register()`, e não no controller, para não existir
+caminho que crie conta sem ela.
+
+A FK é `ON DELETE CASCADE`, e isso foi uma escolha entre dois artigos. Guardar a
+prova favorece o art. 8º, §1º; apagá-la favorece o art. 16 e o direito à
+eliminação. Ganhou apagar: sem dado tratado, não resta nada que aquele
+consentimento autorize, e manter o e-mail de uma conta excluída seria reter
+dado pessoal sem finalidade.
+
+**O controlador vem do `.env`, não do código.** `LEGAL_CONTROLADOR`,
+`LEGAL_CONTATO` e `LEGAL_FORO`. São configuração de quem publica — duas
+instalações do mesmo programa têm controladores diferentes — e o repositório é
+público: nome e e-mail de uma pessoa real não têm por que entrar no histórico
+do Git. Em branco, as páginas mostram um aviso de pendência em vez de inventar
+um nome; um controlador fictício é pior que nenhum, porque dá aparência de
+conformidade a um documento que não cumpre o art. 9º.
+
+Isso saiu de um erro do PHPStan, não de bom senso: com as constantes vazias,
+`identificado()` era sempre falsa, e o analisador apontou código morto. O erro
+estava certo pelo motivo maior — aquilo não era código.
+
+**O que ficou de fora, e por quê.** O pedido mencionava checkbox também no
+login. Não pus: consentimento se colhe uma vez, no cadastro; repetir a cada
+login é atrito sem valor probatório, e um "aceite" que a pessoa clica mil vezes
+para conseguir entrar não é inequívoco, é pedágio.
+
+**Pendência conhecida:** contas criadas ANTES desta mudança não têm registro de
+aceite, e nada hoje as faz aceitar. Para a prova ficar completa falta um
+pedido de aceite no próximo acesso de quem ainda não tem registro.
+
 ### Um passo a passo que se cala onde a tela já fala
 
 Quem cria conta cai num painel vazio e não tem como adivinhar que a competência

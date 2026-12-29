@@ -1,7 +1,34 @@
+<?php
+    /* Rodapé legal. Fica ANTES do fecha-divs de propósito: logado, ele cai
+       dentro de .app-content e respeita a barra lateral; deslogado, os divs
+       não existem e ele fica solto no body, que é onde deve estar. */
+?>
+        <footer class="rodape-legal">
+            <a href="/privacidade">Privacidade</a>
+            <a href="/termos">Termos de Uso</a>
+            <a href="/cookies">Cookies</a>
+        </footer>
 <?php if (!empty($_SESSION['user_id'])): ?>
                 </div>
             </div>
         <?php endif; ?>
+
+<?php
+    /* Aviso de cookies. Nasce escondido e sem [hidden] removido pelo PHP: quem
+       decide se aparece é o script, lendo o localStorage. Assim quem já
+       respondeu não vê o aviso piscar na tela a cada página. */
+?>
+        <div class="aviso-cookies" id="aviso-cookies" role="region" aria-label="Aviso de cookies" hidden>
+            <p>
+                Este site usa um cookie para manter você conectado, e nenhum de
+                rastreamento: não há analytics nem script de terceiros.
+                <a href="/cookies">Política de Cookies</a>
+            </p>
+            <div class="aviso-cookies-acoes">
+                <button type="button" data-cookies="rejeitar" class="secundario">Rejeitar todos</button>
+                <button type="button" data-cookies="aceitar">Aceitar todos</button>
+            </div>
+        </div>
         <script>
             (function () {
                 /* Agora há DOIS botões de tema: o da barra lateral e o da
@@ -381,6 +408,48 @@
                     if (form && !window.confirm(form.dataset.confirmar)) {
                         evento.preventDefault();
                     }
+                });
+            })();
+
+
+            /* ------------------------------------------------ aviso de cookies
+               Hoje o site não tem cookie não essencial nenhum, então nem
+               "Aceitar" nem "Rejeitar" mudam o que é carregado -- e a Política
+               de Cookies diz isso com todas as letras, em vez de insinuar um
+               rastreamento que não existe.
+
+               O que a escolha faz é ficar guardada. `window.cookiesNaoEssenciais`
+               existe para que, no dia em que algo não essencial entrar, o código
+               que o carregar seja OBRIGADO a perguntar antes -- em vez de alguém
+               acrescentar um script e esquecer que havia um aviso na tela. */
+            (function () {
+                var CHAVE = 'cookies';
+
+                function ler() {
+                    try { return localStorage.getItem(CHAVE); } catch (e) { return null; }
+                }
+
+                window.cookiesNaoEssenciais = function () { return ler() === 'aceitar'; };
+
+                var aviso = document.getElementById('aviso-cookies');
+                if (!aviso) { return; }
+
+                /* Sem resposta guardada, mostra. Se o localStorage estiver
+                   bloqueado, gravar vai falhar e o aviso voltaria a cada página:
+                   nesse caso é melhor não mostrar do que mostrar para sempre. */
+                var podeGravar = true;
+                try {
+                    localStorage.setItem(CHAVE + '-teste', '1');
+                    localStorage.removeItem(CHAVE + '-teste');
+                } catch (e) { podeGravar = false; }
+
+                if (ler() === null && podeGravar) { aviso.hidden = false; }
+
+                aviso.addEventListener('click', function (evento) {
+                    var botao = evento.target.closest('[data-cookies]');
+                    if (!botao) { return; }
+                    try { localStorage.setItem(CHAVE, botao.dataset.cookies); } catch (e) { /* segue */ }
+                    aviso.hidden = true;
                 });
             })();
 

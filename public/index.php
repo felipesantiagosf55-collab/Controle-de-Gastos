@@ -15,6 +15,7 @@ use App\Controllers\ExportacaoController;
 use App\Controllers\FinanceController;
 use App\Controllers\GastoController;
 use App\Controllers\ImportacaoController;
+use App\Controllers\LegalController;
 use App\Controllers\ProfileController;
 use App\Controllers\RegisterController;
 use App\Core\AuthMiddleware;
@@ -24,6 +25,7 @@ use App\Core\ErrorHandler;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Router;
+use App\Repositories\PdoAceiteRepository;
 use App\Repositories\PdoCartaoRepository;
 use App\Repositories\PdoCategoryRepository;
 use App\Repositories\PdoDespesaFixaRepository;
@@ -90,7 +92,7 @@ $relatorios = new RelatorioService($lancamentos, $rendas);
 
 // Controllers.
 $auth = new AuthController($autenticacao);
-$registro = new RegisterController(new RegisterService($usuarios, new CategoriaSeeder($pdo)), $autenticacao);
+$registro = new RegisterController(new RegisterService($usuarios, new CategoriaSeeder($pdo), new PdoAceiteRepository($pdo)), $autenticacao);
 $perfil = new ProfileController($usuarios, new ProfileService($usuarios, $tentativasDeLogin), $autenticacao);
 $agenda = new AgendaController(new AgendaService($usuarios, $cartoes));
 $dashboard = new DashboardController(
@@ -120,7 +122,14 @@ $importar = new ImportacaoController(
 
 $router = new Router();
 
+$legal = new LegalController();
+
 $router->get('/', static fn () => Response::redirect('/dashboard'));
+
+// Sem AuthMiddleware: quem ainda não criou conta precisa poder ler antes de decidir.
+$router->get('/privacidade', [$legal, 'privacidade']);
+$router->get('/termos', [$legal, 'termos']);
+$router->get('/cookies', [$legal, 'cookies']);
 
 $router->get('/login', [$auth, 'show']);
 $router->post('/login', [$auth, 'login']);

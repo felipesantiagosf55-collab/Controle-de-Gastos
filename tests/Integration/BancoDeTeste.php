@@ -85,7 +85,7 @@ final class BancoDeTeste
         // tentativas_login vem antes de usuarios: a FK é ON DELETE CASCADE, mas
         // TRUNCATE não dispara cascade — tabela nova esquecida aqui vira teste
         // que passa sozinho e falha na suíte inteira.
-        foreach (['historico_mensal', 'lancamentos', 'despesas_fixas', 'rendas', 'cartoes', 'categorias', 'tentativas_login', 'usuarios'] as $tabela) {
+        foreach (['historico_mensal', 'lancamentos', 'despesas_fixas', 'rendas', 'cartoes', 'categorias', 'aceites_de_termos', 'tentativas_login', 'usuarios'] as $tabela) {
             $pdo->exec("TRUNCATE TABLE `{$tabela}`");
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');

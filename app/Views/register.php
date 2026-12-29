@@ -27,6 +27,19 @@ $old = $old ?? [];
         <label>Confirmar senha
             <input type="password" name="confirmar_senha" required autocomplete="new-password" minlength="8">
         </label>
+        <?php /* Nasce desmarcado sempre: consentimento pré-marcado não é
+                 consentimento (LGPD, art. 8º, §4º — tem de ser inequívoco).
+                 O `checked` abaixo só volta quando OUTRO campo falhou e a
+                 pessoa já tinha marcado, para ela não remarcar a cada erro. */ ?>
+        <label class="aceite">
+            <input type="checkbox" name="aceite_termos" value="1" required
+                   <?= ($old['aceite_termos'] ?? '') !== '' ? 'checked' : '' ?>>
+            <span>
+                Li e concordo com os <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a>
+                e a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.
+            </span>
+        </label>
+
         <button type="submit">Criar conta</button>
     </form>
 
