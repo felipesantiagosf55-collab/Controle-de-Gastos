@@ -23,13 +23,33 @@ final class CompetenciaDaFatura
     public const MES_DO_FECHAMENTO = 'mes_do_fechamento';
     public const MES_SEGUINTE = 'mes_seguinte';
 
-    /** @return array<string, string> valor => rótulo, para montar o formulário */
+    /**
+     * Valor => rótulo, para montar o formulário.
+     *
+     * Os rótulos NÃO repetem "o salário do": esse pedaço é igual nos três e
+     * vive no rótulo do campo ("Pago com o salário do"), onde aparece inteiro
+     * uma vez só.
+     *
+     * Medido no <select>, que corta o texto à direita. Com o prefixo, nenhuma
+     * das três opções cabia em largura nenhuma: num telefone de 375px saía
+     * "o salário do mês anterior ao fechamen". Sem ele, as três cabem
+     * inteiras no telefone e também em 320px. No desktop ainda corta — a
+     * grade do formulário dá só 198px ao campo, menos que o telefone dá —
+     * mas o que some agora é a cauda de "fechamento", e não a palavra que
+     * distingue uma opção da outra.
+     *
+     * (Com o prefixo essa palavra também aparecia, no fim do que cabia:
+     * "o salário do mês seguint". Dava para escolher. O ganho aqui é folga,
+     * não um erro consertado.)
+     *
+     * @return array<string, string>
+     */
     public static function regras(): array
     {
         return [
-            self::MES_ANTERIOR => 'o salário do mês anterior ao fechamento',
-            self::MES_DO_FECHAMENTO => 'o salário do mês em que a fatura fecha',
-            self::MES_SEGUINTE => 'o salário do mês seguinte ao fechamento',
+            self::MES_ANTERIOR => 'mês anterior ao fechamento',
+            self::MES_DO_FECHAMENTO => 'mês em que a fatura fecha',
+            self::MES_SEGUINTE => 'mês seguinte ao fechamento',
         ];
     }
 

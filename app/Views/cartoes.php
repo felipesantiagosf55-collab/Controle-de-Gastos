@@ -54,7 +54,7 @@ $velho = static fn (string $campo, string $padrao = ''): string
             <input name="dia_vencimento" type="number" min="1" max="31" required inputmode="numeric"
                    placeholder="10" value="<?= $e($velho('dia_vencimento')) ?>">
         </label>
-        <label>Pago com
+        <label>Pago com o salário do
             <select name="competencia">
                 <?php foreach (\App\Core\CompetenciaDaFatura::regras() as $valor => $rotulo): ?>
                     <option value="<?= $e($valor) ?>"
@@ -134,7 +134,7 @@ $velho = static fn (string $campo, string $padrao = ''): string
                                                 <input name="dia_vencimento" type="number" min="1" max="31" required
                                                        value="<?= $e($cartao['dia_vencimento']) ?>">
                                             </label>
-                                            <label>Pago com
+                                            <label>Pago com o salário do
                                                 <select name="competencia">
                                                     <?php foreach (\App\Core\CompetenciaDaFatura::regras() as $valor => $rotulo): ?>
                                                         <option value="<?= $e($valor) ?>"
