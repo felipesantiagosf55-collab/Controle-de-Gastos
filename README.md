@@ -168,6 +168,58 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Sondar a hospedagem antes de escrever o código
+
+`public/sonda.php` existe para responder uma pergunta que a documentação da
+InfinityFree não responde: **dá para mandar e-mail daqui, e por qual caminho?**
+
+```
+/sonda.php?token=SEU_SONDA_TOKEN
+```
+
+O que se acha sobre isso são posts de fórum, de datas diferentes, que se
+contradizem — uns dizem que `allow_url_fopen` está ligado, outros que não; uns
+que a porta 465 sai, outros que só a 587. Em vez de escolher em qual acreditar
+e descobrir o erro no meio da implementação, a página mede na conta de verdade.
+
+Ela reporta a versão do PHP, se existem `curl`, `openssl`, `mbstring` e
+`pdo_mysql`, se `allow_url_fopen` e `mail()` estão disponíveis, se a saída pela
+443 funciona (por cURL e por `file_get_contents`) e se as portas 587 e 465
+abrem. No fim, diz qual dos três caminhos está disponível.
+
+#### Três decisões dentro dela
+
+**Nenhuma chave de API, e não precisa haver.** Bater em `api.brevo.com` sem
+credencial devolve **HTTP 401** — e 401 já responde a única pergunta que
+importa: a requisição chegou lá. Guardar chave num arquivo temporário, em
+servidor compartilhado, seria risco sem contrapartida.
+
+**Um host de controle junto com o destino.** Sem ele uma falha é ambígua: pode
+ser "esta conta não sai para lugar nenhum" ou "este serviço está na lista de
+bloqueados" — e as duas pedem soluções opostas. Testando `example.com` ao lado,
+a diferença aparece na hora.
+
+**Nada de `phpinfo()` inteiro**, que despeja caminhos e variáveis de ambiente.
+Só se pergunta o que decide a escolha.
+
+Uma sutileza do relatório: na porta 465 o TLS é implícito, o servidor espera o
+handshake e **não diz nada em texto puro**. A saudação vazia é normal, e a
+página diz isso — relatório ambíguo é pior que relatório nenhum.
+
+#### A tranca, e o teste que agora cobre as três
+
+`sonda.php` usa o mesmo cadeado de `migrate.php` e `backup.php`: token de 32
+caracteres ou mais vindo do `.env`, comparado com `hash_equals`. **Apague o
+arquivo do servidor depois de ler o resultado** — não há segredo nele, mas a
+lista de extensões e versões é reconhecimento de graça.
+
+Esses três arquivos não passam pelo `index.php`, então não herdam sessão nem
+`AuthMiddleware`: cada um carrega a própria tranca, e nenhum tinha teste.
+`EndpointsProtegidosTest` passou a cobrir os três de uma vez, exigindo que cada
+um leia o token do `.env`, aplique o mínimo de 32 caracteres, compare com
+`hash_equals` (nunca `==`, que ainda faz malabarismo de tipo, nem `===`, que
+vaza pelo tempo) e documente o token no `.env.example`.
+
 ### Alvos de toque que a mão acerta
 
 Medido no app rodando antes de mexer, no telefone, com o editor fechado — que é
