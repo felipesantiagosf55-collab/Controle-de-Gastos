@@ -168,6 +168,62 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Alvos de toque que a mão acerta
+
+Medido no app rodando antes de mexer, no telefone, com o editor fechado — que é
+o estado normal da tela:
+
+| alvo | antes | agora |
+|---|---|---|
+| "Editar" (summary) | 51 × **22** | 51 × **44** |
+| "Excluir" | 63 × **28** | 63 × **44** |
+| folga "Editar"↔"Excluir" | **12px** | **28px** |
+| folga "Editar"↔"Arquivar" (/categorias) | **12px** | **20px** |
+
+22px de altura é metade de um dedo. O texto continua do mesmo tamanho: o que
+cresce é a área, que é o que a mão acerta.
+
+#### A folga precisa crescer junto com o alvo
+
+Parece contraintuitivo e não é: quanto maior o alvo, mais perto a borda dele
+chega da borda do vizinho. Subir os botões para 44px sem mexer na folga deixaria
+o "Excluir" ainda mais colado no "Editar". Por isso a folga geral entre ações
+subiu de 0.5rem para 1rem, e o destrutivo ganhou 1.5rem — ele fica mais longe
+que os outros, de propósito.
+
+Em /categorias a fila é "Editar | Arquivar | Excluir". Arquivar por engano se
+desfaz com um clique em Reativar, mas ainda assim é mudança de estado que
+ninguém pediu, então a folga maior vale para todos, não só para o destrutivo.
+
+#### Com o editor aberto, o vizinho muda de lado
+
+A célula aberta vira `flex`, e o "Editar" desce para a própria linha: ali ele
+passa a ser vizinho **vertical** do "Excluir", e quem separa deixa de ser a
+margem lateral e passa a ser o `row-gap`. Com os 0.5rem originais sobravam 8px.
+O `gap` virou `1.75rem 0.5rem` — linha e coluna separados — para a proteção
+valer nos dois estados, e não só com o editor fechado.
+
+#### O Excluir dos cartões não era marcado
+
+Em /cartoes o botão era `<button type="submit">Excluir</button>`, sem
+`class="perigo"`: visualmente idêntico ao "Desativar" ao lado. Agora é marcado
+como nas outras quatro telas, e um teste varre as views exigindo que todo
+"Excluir" tenha a classe de destrutivo.
+
+#### O que foi conferido, e o que não dá para conferir
+
+Medido em 320, 375 e 1024 de largura, nas cinco telas com ações: **nenhum alvo
+abaixo de 44px, nenhuma folga abaixo de 20px, nenhuma rolagem lateral nova**.
+
+A tabela de /categorias rola na horizontal dentro do próprio cartão no telefone
+— isso é anterior e não mudou: com e sem as regras novas ela mede os mesmos
+544px numa caixa de 334 com `overflow-x: auto`.
+
+`AlvoDeToqueTest` garante que as regras não sumam num refactor, e só isso. CSS
+não se testa por unidade: layout depende de fonte, viewport e do resto da
+cascata, e um teste que fingisse medir isso mentiria. A medição de verdade foi
+no navegador, e está na tabela acima.
+
 ### A confirmação diz o que vai sumir
 
 Quatro das cinco perguntavam "Excluir esta categoria?", "Excluir este gasto?",

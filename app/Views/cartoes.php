@@ -139,7 +139,9 @@ $velho = static fn (string $campo, string $padrao = ''): string
                                     <form method="post" action="/cartoes/<?= $e($cartao['id']) ?>/excluir" class="form-linha"
                                           data-confirmar="Excluir o cartão &quot;<?= $e($cartao['nome']) ?>&quot;? Os lançamentos importados dele continuam.">
                                         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-                                        <button type="submit">Excluir</button>
+                                        <?php // class="perigo" como nas outras telas: sem ela o Excluir
+                                          // do cartão era visualmente igual ao Desativar. ?>
+                                    <button type="submit" class="perigo">Excluir</button>
                                     </form>
                                 </td>
                             </tr>

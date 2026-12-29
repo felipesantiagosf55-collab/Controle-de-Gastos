@@ -874,7 +874,11 @@ td.acoes summary {
     cursor: pointer;
 }
 td.acoes summary:hover { color: var(--tinta); }
-td.acoes form { display: inline-block; margin: 0 0 0 0.5rem; }
+/* 1rem entre uma ação e outra, não 0.5rem: com alvos de 44px as bordas ficam
+   mais perto umas das outras, e em /categorias ("Editar | Arquivar | Excluir")
+   sobravam 12px entre as duas primeiras. Arquivar por engano se desfaz, mas
+   ainda assim é mudança de estado que ninguém pediu. */
+td.acoes form { display: inline-block; margin: 0 0 0 1rem; }
 td.acoes button {
     padding: 0.3rem 0.65rem;
     font-size: 0.8125rem;
@@ -883,6 +887,37 @@ td.acoes button {
     color: var(--tinta-media);
 }
 td.acoes button:hover { background: var(--papel); border-color: var(--tinta); color: var(--tinta); }
+
+/* Alvo de toque de 44px, em tudo que se clica na célula.
+   Medido no telefone antes de mexer: "Editar" era 51x22 e "Excluir" 63x28 —
+   22px de altura é metade de um dedo. O texto continua do mesmo tamanho; o que
+   cresce é a área, que é o que a mão acerta. */
+td.acoes summary,
+td.acoes button {
+    /* min-height, e não height: rótulo que quebre em duas linhas ainda cresce. */
+    min-height: 44px;
+}
+
+/* No summary a altura vem de padding, não de inline-flex: trocar o display
+   tiraria o triangulinho de abrir/fechar, que é o que diz que ali tem algo
+   para expandir. 22px de conteúdo + 11px de cada lado = 44. */
+td.acoes summary {
+    padding: 0.6875rem 0;
+}
+
+/* O destrutivo fica longe do benigno.
+   Antes, "Editar" e "Excluir" ficavam a 12px um do outro na mesma linha, no
+   telefone. Com alvos de 44px, esbarrar é mais fácil ainda: quanto maior o
+   alvo, mais perto a borda dele chega da borda do vizinho. Então a folga
+   precisa crescer junto com o alvo, não apesar dele. */
+td.acoes form:has(button.perigo) {
+    margin-left: 1.5rem;
+}
+td.acoes:has(details[open]) form:has(button.perigo) {
+    /* A célula aberta é flex com gap de 0.5rem; margin soma por cima do gap,
+       então aqui vai só a diferença, senão a folga dobra. */
+    margin-left: 1rem;
+}
 td.acoes button.perigo {
     border-color: transparent;
     color: var(--tinta-fraca);
@@ -900,7 +935,11 @@ td.acoes:has(details[open]) {
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: flex-end;
-    gap: 0.5rem;
+    /* Linha x coluna, e não um valor só: aberto, o "Editar" desce para a
+       própria linha e passa a ser vizinho VERTICAL do "Excluir" — com 0.5rem
+       sobravam 8px entre os dois. A folga vertical precisa ser a mesma que a
+       horizontal, senão a proteção só vale com o editor fechado. */
+    gap: 1.75rem 0.5rem;
 }
 td.acoes details[open] {
     order: 2;
