@@ -1431,6 +1431,65 @@ button.destrutivo:hover {
     color: var(--carta);
 }
 
+/* ---------------------------------------------- navegação entre os meses */
+.mes-nav {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+/* O h1 toma a sobra e centraliza entre as setas; sem isto o título cola numa
+   delas e o conjunto fica torto quando um dos lados não tem destino. */
+.mes-nav h1 {
+    flex: 1;
+    margin: 0;
+    text-align: center;
+}
+
+.mes-passo {
+    display: grid;
+    flex: none;
+    place-items: center;
+
+    /* 44px: alvo de toque de verdade. O glifo é pequeno, a área não. */
+    width: 44px;
+    height: 44px;
+
+    border: 1px solid var(--regua);
+    border-radius: var(--raio-controle);
+    color: var(--tinta-media);
+    font-size: 1.25rem;
+    line-height: 1;
+    text-decoration: none;
+}
+
+.mes-passo:hover {
+    border-color: var(--regua-forte);
+    color: var(--tinta);
+}
+
+/* Sem destino: ocupa o lugar, sem desenhar nada. O título não escorrega ao
+   trocar de mês, que é o que aconteceria se o lado vazio sumisse.
+
+   Chama-se "sem-destino" e não "vazio" porque .vazio já existe neste arquivo,
+   na célula "Nada lançado neste mês", com padding de 2.5rem — reusar o nome
+   trazia aquele padding junto e esticava a seta para 50x82. */
+.mes-passo.sem-destino {
+    border-color: transparent;
+    pointer-events: none;
+}
+
+/* Visível para leitor de tela, fora da tela para os olhos. O glifo "<" não
+   diz nada em voz alta; o nome do mês diz. */
+.apenas-leitor {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    white-space: nowrap;
+}
+
 /* O "+" é ação, não destino, e a barra diz isso pelo tipo de marca: o item
    atual é um bloco SÓLIDO ("você está aqui"), o "+" é um anel VAZADO ("isto
    faz algo"). Não há cor de destaque a gastar — a paleta é tinta sobre papel,

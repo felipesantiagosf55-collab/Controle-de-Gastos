@@ -8,6 +8,9 @@ use App\Core\Paleta;
 /**
  * @var string $mes
  * @var bool $mesFechado
+ * @var bool $somenteLeitura
+ * @var ?string $mesAnterior
+ * @var ?string $mesSeguinte
  * @var array<int, array<string, mixed>> $gastos
  * @var float $rendaAtual
  * @var array<int, array<string, mixed>> $categoriasVariaveis
@@ -23,6 +26,9 @@ $moeda = static fn (float $v): string => 'R$ ' . number_format($v, 2, ',', '.');
 $mes = $mes ?? date('Y-m');
 $categoriaSugerida = $categoriaSugerida ?? null;
 $mesFechado = $mesFechado ?? false;
+$somenteLeitura = $somenteLeitura ?? false;
+$mesAnterior = $mesAnterior ?? null;
+$mesSeguinte = $mesSeguinte ?? null;
 $gastos = $gastos ?? [];
 $rendaAtual = (float) ($rendaAtual ?? 0);
 $categoriasVariaveis = $categoriasVariaveis ?? [];
@@ -41,14 +47,20 @@ $totalVariaveis = array_sum(array_map(static fn (array $g): float => (float) $g[
 $totalGasto = $totalFixos + $totalVariaveis;
 $saldo = $rendaAtual - $totalGasto;
 
-[$ano, $numeroDoMes] = array_pad(explode('-', $mes), 2, '01');
 $nomesDosMeses = [1 => 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
                   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-$mesPorExtenso = ($nomesDosMeses[(int) $numeroDoMes] ?? $mes) . ' de ' . $ano;
+
+// Função, e não uma variável só: as setas precisam dizer para onde levam,
+// e "Ver novembro de 2026" é melhor rótulo que "anterior".
+$porExtenso = static function (string $aaaamm) use ($nomesDosMeses): string {
+    [$ano, $numero] = array_pad(explode('-', $aaaamm), 2, '01');
+    return ($nomesDosMeses[(int) $numero] ?? $aaaamm) . ' de ' . $ano;
+};
+$mesPorExtenso = $porExtenso($mes);
 
 /** Tabela de gastos, reaproveitada para fixos e variáveis. */
 $tabela = static function (string $titulo, array $linhas, float $total, bool $editavel)
-    use ($e, $moeda, $csrf, $categoriasVariaveis, $mesFechado): void { ?>
+    use ($e, $moeda, $csrf, $categoriasVariaveis, $somenteLeitura): void { ?>
     <article class="tabela-card">
         <header class="tabela-cabecalho">
             <h2><?= $e($titulo) ?></h2>
@@ -62,12 +74,12 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
                         <th scope="col">Descrição</th>
                         <th scope="col">Data</th>
                         <th scope="col">Valor</th>
-                        <?php if ($editavel && !$mesFechado): ?><th scope="col">Ações</th><?php endif; ?>
+                        <?php if ($editavel && !$somenteLeitura): ?><th scope="col">Ações</th><?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if ($linhas === []): ?>
-                        <tr><td class="vazio" colspan="<?= $editavel && !$mesFechado ? 5 : 4 ?>">Nada lançado neste mês.</td></tr>
+                        <tr><td class="vazio" colspan="<?= $editavel && !$somenteLeitura ? 5 : 4 ?>">Nada lançado neste mês.</td></tr>
                     <?php else: ?>
                         <?php foreach ($linhas as $linha): ?>
                             <tr>
@@ -78,7 +90,7 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
                                 <td><?= $e($linha['descricao']) ?></td>
                                 <td><?= $e(date('d/m/Y', strtotime((string) $linha['data']))) ?></td>
                                 <td class="valor"><?= $e($moeda((float) $linha['valor'])) ?></td>
-                                <?php if ($editavel && !$mesFechado): ?>
+                                <?php if ($editavel && !$somenteLeitura): ?>
                                     <td class="acoes">
                                         <details>
                                             <summary>Editar</summary>
@@ -122,10 +134,40 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
 <?php };
 ?>
 <main class="container">
-    <h1><?= $e($mesPorExtenso) ?></h1>
+    <?php
+    /**
+     * As setas levam o rótulo do destino, não "anterior" e "seguinte": quem
+     * ouve a página precisa saber para onde vai antes de ir.
+     *
+     * Quando não há destino sai um <span> vazio do mesmo tamanho, e não nada:
+     * sem ele o título escorrega para o lado ao trocar de mês, e a página
+     * parece ter pulado.
+     */
+    $seta = static function (?string $destino, string $glifo, string $rel) use ($e, $porExtenso): void {
+        if ($destino === null) {
+            echo '<span class="mes-passo sem-destino" aria-hidden="true"></span>';
+            return;
+        }
+        printf(
+            '<a class="mes-passo" href="/dashboard?mes=%s" rel="%s" title="Ver %s">'
+            . '<span aria-hidden="true">%s</span>'
+            . '<span class="apenas-leitor">Ver %s</span></a>',
+            $e($destino), $e($rel), $e($porExtenso($destino)), $glifo, $e($porExtenso($destino))
+        );
+    };
+    ?>
+    <div class="mes-nav">
+        <?php $seta($mesAnterior, '&lsaquo;', 'prev'); ?>
+        <h1><?= $e($mesPorExtenso) ?></h1>
+        <?php $seta($mesSeguinte, '&rsaquo;', 'next'); ?>
+    </div>
 
     <?php if ($mesFechado): ?>
-        <p class="aviso">Este mês já foi fechado no histórico e não aceita mais alterações.</p>
+        <p class="aviso">Este mês já foi fechado no histórico e não aceita mais alterações.
+            Para lançar, volte para <a href="/dashboard">este mês</a>.</p>
+    <?php elseif ($somenteLeitura): ?>
+        <p class="aviso">Mês já encerrado: dá para consultar, não para alterar.
+            Para lançar, volte para <a href="/dashboard">este mês</a>.</p>
     <?php endif; ?>
 
     <?php foreach ($avisosDeFatura as $fatura): ?>
@@ -220,7 +262,7 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
         </article>
     </section>
 
-    <?php if (!$mesFechado): ?>
+    <?php if (!$somenteLeitura): ?>
         <?php
         // Depois de um erro, o formulário volta com o que foi digitado. Sem
         // isto a mensagem "informe um valor maior que zero" chega num

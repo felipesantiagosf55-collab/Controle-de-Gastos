@@ -129,6 +129,24 @@ final class PdoLancamentoRepository
     }
 
     /**
+     * O mês do lançamento mais antigo, "AAAA-MM", ou null se não há nenhum.
+     *
+     * Serve para a navegação do painel saber onde parar: sem isto o botão
+     * "mês anterior" caminharia para trás indefinidamente, abrindo mês vazio
+     * atrás de mês vazio, e o usuário não teria como saber que chegou ao fim.
+     */
+    public function primeiroMes(int $userId): ?string
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT MIN(data_competencia) FROM lancamentos WHERE usuario_id = ?'
+        );
+        $statement->execute([$userId]);
+        $data = $statement->fetchColumn();
+
+        return is_string($data) && $data !== '' ? substr($data, 0, 7) : null;
+    }
+
+    /**
      * A categoria do último gasto que o usuário lançou à mão.
      *
      * Sai do banco, e não da sessão, de propósito: "a categoria que usei por

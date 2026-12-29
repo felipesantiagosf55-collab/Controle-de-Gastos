@@ -168,6 +168,53 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Ver um mês que já passou
+
+Antes o painel era `date('Y-m')` cravado, e `/historico` mostrava só quatro
+números por mês — sem link para lugar nenhum. Os lançamentos de novembro
+estavam no banco e não havia caminho até eles: "onde foi meu dinheiro no mês
+passado?" não tinha resposta na tela.
+
+Agora o painel aceita `?mes=AAAA-MM`, há setas ao redor do título e cada mês do
+histórico é um link.
+
+#### O mês vem da URL, então vem do usuário
+
+`DashboardService::mesValido()` devolve o mês corrente para qualquer coisa fora
+do formato, inexistente no calendário (`2026-13`) ou no futuro. Cai para o
+corrente em vez de dar erro, e sem redirecionar: isso só acontece quando alguém
+digita à mão, e o título da página já diz em alto e bom som qual mês está na
+tela.
+
+Mês futuro é recusado junto com o lixo — não há o que mostrar, e aceitar abriria
+caminho para passear por milhares de meses vazios à frente.
+
+#### A navegação para onde os dados param
+
+A seta de voltar some quando não há lançamento mais antigo (`primeiroMes()`), e
+a de avançar some no mês corrente. Sem isso o "anterior" caminharia para trás
+indefinidamente, abrindo mês vazio atrás de mês vazio.
+
+Onde não há destino fica um `<span>` do mesmo tamanho, e não nada: sem ele o
+título escorrega para o lado ao trocar de mês, e a página parece ter pulado.
+
+As setas levam o nome do destino para o leitor de tela ("Ver novembro de 2026"),
+porque o glifo `‹` não diz nada em voz alta.
+
+#### Esconder o formulário não é proteção
+
+Mês passado é somente-leitura, e isso vale **no servidor**, não só na tela.
+Conferido forjando os dois POSTs que o formulário escondido não impede:
+
+| Tentativa | Resultado |
+|---|---|
+| Gravar gasto com data de novembro | recusado — "O mês 2026-11 já foi fechado" |
+| Apagar um gasto de novembro | recusado, lançamento intacto |
+
+`somenteLeitura` é `!ehMesCorrente`, e não `mesFechado`: são coisas diferentes.
+Fechar é um registro que o `FechamentoMensalService` grava, e ele pode não ter
+rodado ainda; "já virou o mês" basta e não depende de nada ter acontecido.
+
 ### O "+" da barra do celular
 
 Lançar é o que mais se faz no app, e no celular era o que estava mais longe:

@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\AuthMiddleware;
 use App\Core\CicloDeFatura;
 use App\Core\Csrf;
+use App\Core\Request;
 use App\Core\Response;
 use App\Repositories\PdoCartaoRepository;
 use App\Repositories\PdoCategoryRepository;
@@ -36,7 +37,7 @@ final class DashboardController
         private readonly BackupAutomatico $backup
     ) {}
 
-    public function index(): void
+    public function index(Request $request): void
     {
         AuthMiddleware::require();
 
@@ -47,7 +48,10 @@ final class DashboardController
         $userId = (int) $_SESSION['user_id'];
         $this->closing->executar($userId);
 
-        $dados = $this->dashboard->data($userId);
+        // ?mes=AAAA-MM abre um mês passado. Vem da query e não do corpo
+        // porque é um endereço: dá para guardar, compartilhar e voltar nele.
+        // Quem valida é o DashboardService — isto aqui só repassa.
+        $dados = $this->dashboard->data($userId, $request->query['mes'] ?? null);
 
         Response::view('dashboard', $dados + [
             'rendaAtual' => $this->rendas->vigenteEm($userId),

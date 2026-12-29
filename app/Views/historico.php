@@ -27,6 +27,7 @@ $historico = $historico ?? [];
     <p class="nota">
         Cada mês é fechado uma vez e guarda os valores que valiam na época.
         Mudar a renda ou uma despesa fixa hoje não altera o que já passou.
+    Clique num mês para ver os lançamentos dele.
     </p>
 
     <div class="tabela-card">
@@ -52,7 +53,12 @@ $historico = $historico ?? [];
                         <?php foreach ($historico as $h): ?>
                             <?php $negativo = (float) $h['saldo'] < 0; ?>
                             <tr>
-                                <td class="principal"><?= $e($mesPorExtenso($h['mes_referencia'])) ?></td>
+                                <td class="principal">
+                                    <?php // O mês leva ao painel daquele mês: era a tabela inteira sem saída. ?>
+                                    <a href="/dashboard?mes=<?= $e($h['mes_referencia']) ?>">
+                                        <?= $e($mesPorExtenso($h['mes_referencia'])) ?>
+                                    </a>
+                                </td>
                                 <td class="valor"><?= $e($moeda($h['renda_no_mes'])) ?></td>
                                 <td class="valor"><?= $e($moeda($h['total_gastos'])) ?></td>
                                 <?php /* O sinal do saldo já diz o que a coluna "Status" dizia de novo. */ ?>
