@@ -168,6 +168,60 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Gasto por cartão, e a soma fecha
+
+Com o vínculo gravado, o dashboard mostra onde o gasto do mês foi parar:
+
+```
+Nubank         R$ 620,00   56%  ████████████████████████
+Mercado Pago   R$ 310,50   28%  ████████████
+Sem cartão     R$ 180,00   16%  ███████
+```
+
+Três decisões que parecem detalhe e não são.
+
+**A faixa "Sem cartão" existe.** A consulta usa `LEFT JOIN`, então o que foi
+digitado à mão — e o que veio de um cartão depois excluído — entra num grupo
+sem nome em vez de ficar de fora. As três faixas somam R$ 1.110,50, que é o
+total do mês no topo da tela. Uma divisão que não fecha com o total é pior que
+divisão nenhuma: a pessoa procuraria o dinheiro que falta.
+
+**O resto vai por último, mesmo sendo o maior.** Descobri a questão errando um
+teste: com um cartão excluído, "Sem cartão" vira a maior faixa e liderava a
+lista. Num bloco chamado "gasto por cartão", quem lê compara cartão com
+cartão, e o resto na frente atrapalha essa leitura. A ordenação virou
+`(c.nome IS NULL), total DESC`, e tem teste com o resto sendo o maior.
+
+**Barras, e todas da mesma cor.** Barras em vez de pizza porque são duas ou
+três faixas e comparar comprimentos numa linha de base comum é mais fácil que
+comparar ângulos. Mesma cor porque aqui a cor não identifica ninguém — cada
+linha tem o nome escrito do lado. Cor por cartão gastaria a paleta categórica,
+que o gráfico de categorias usa de verdade, para distinguir o que o texto já
+distingue.
+
+O bloco some inteiro quando nenhum cartão aparece no mês: senão, quem não usa
+cartão veria uma linha só repetindo o total que já está no topo.
+
+#### Um erro de contraste meu, e um que já estava lá
+
+Escrevi o texto de apoio com `--tinta-fraca`. Medido contra o fundo claro:
+**3,1:1**, abaixo dos 4,5:1 que esta folha diz seguir para texto. Troquei por
+`--tinta-media`, que dá 6,2:1 e continua lendo como secundária. Medido nos dois
+temas depois da troca:
+
+| | claro | escuro |
+|---|---|---|
+| texto de apoio | 6,17:1 | 6,94:1 |
+| nome do cartão | — | 14,33:1 |
+| barra contra o trilho | 3,43:1 | 3,22:1 |
+
+Texto acima de 4,5:1, barra acima de 3:1, que é o piso para elemento gráfico.
+
+Ao medir, vi que `--tinta-fraca` também é usada como cor de texto em outros
+pontos da folha (`.dica`, `.vazio`, `td.ciclo small`, `tr.arquivada td`,
+`.grafico-vazio`). Esses estão nos mesmos 3,1:1. **Não mexi neles** — é
+conserto de outro tamanho, que merece sua própria passada e medição.
+
 ### A regra está no cartão, não no arquivo
 
 O mês de uma fatura importada vinha de um palpite: o mês onde estava a maioria

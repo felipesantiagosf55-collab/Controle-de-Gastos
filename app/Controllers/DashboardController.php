@@ -57,6 +57,7 @@ final class DashboardController
             'rendaAtual' => $this->rendas->vigenteEm($userId),
             'categoriasVariaveis' => $this->categorias->doUsuario($userId, 'variavel'),
             'porCategoria' => $this->relatorios->gastoPorCategoria($userId, (string) $dados['mes']),
+            'porCartao' => $this->relatorios->gastoPorCartao($userId, (string) $dados['mes']),
             'evolucao' => $this->relatorios->evolucaoMensal($userId, 6),
             'csrf' => Csrf::token(),
             'userName' => $_SESSION['user_name'] ?? '',

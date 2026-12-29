@@ -324,6 +324,45 @@ final class PdoLancamentoRepository
     // --- agregados para gráfico ---------------------------------------------
 
     /**
+     * Total gasto por cartão no mês, do maior para o menor.
+     *
+     * O LEFT JOIN é de propósito, e o `nome` nulo também: o que foi digitado à
+     * mão, e o que veio de um cartão depois excluído, entram como um grupo sem
+     * nome em vez de ficarem de fora. Uma divisão que não soma o total do mês
+     * é pior que nenhuma — a pessoa procuraria o dinheiro que falta.
+     *
+     * Esse grupo sem nome vai sempre por último, mesmo sendo o maior. Num
+     * bloco chamado "gasto por cartão", quem lê compara cartão com cartão; o
+     * resto liderando a lista atrapalharia essa leitura. Descobri a questão
+     * errando o teste do cartão apagado, onde o resto vira a maior faixa.
+     *
+     * @return list<array{nome: string|null, total: float}>
+     */
+    public function totaisPorCartao(int $userId, string $mes): array
+    {
+        $statement = $this->pdo->prepare(
+            "SELECT c.nome, SUM(l.valor) AS total
+               FROM lancamentos l
+          LEFT JOIN cartoes c ON c.id = l.cartao_id
+              WHERE l.usuario_id = ? AND l.tipo = 'gasto'
+                AND l.data_competencia >= ?
+                AND l.data_competencia < DATE_ADD(?, INTERVAL 1 MONTH)
+              GROUP BY c.id, c.nome
+             HAVING total > 0
+              ORDER BY (c.nome IS NULL), total DESC"
+        );
+        $statement->execute([$userId, $mes . '-01', $mes . '-01']);
+
+        return array_values(array_map(
+            static fn (array $linha): array => [
+                'nome' => $linha['nome'] === null ? null : (string) $linha['nome'],
+                'total' => (float) $linha['total'],
+            ],
+            $statement->fetchAll()
+        ));
+    }
+
+    /**
      * Total gasto por categoria no mês, do maior para o menor.
      *
      * @return list<array{nome: string, cor: string, total: float}>

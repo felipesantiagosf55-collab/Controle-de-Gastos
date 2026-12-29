@@ -338,6 +338,68 @@ a:hover { text-decoration-color: currentColor; }
    Navegação some de propósito: é aparato. Sem pílulas coloridas; a página
    atual se marca com peso e um traço, que é o suficiente. */
 
+/* ------------------------------------------------------------- por cartão
+   Uma linha por cartão: nome, valor, fatia e uma barra fina. Barra, e não
+   pizza: são duas ou três faixas, e comparar comprimentos numa linha de base
+   comum é mais fácil que comparar ângulos.
+
+   Todas as barras têm a MESMA cor de propósito. A cor aqui não identifica
+   ninguém — cada linha já tem o nome escrito do lado. Cor por cartão daria
+   quatro tons para distinguir o que o texto já distingue, e gastaria a paleta
+   categórica, que o gráfico de categorias usa de verdade. */
+.por-cartao { margin-bottom: 2.5rem; }
+
+.lista-cartoes {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.9rem;
+}
+
+.lista-cartoes li {
+    display: grid;
+    grid-template-columns: 1fr auto 3.2rem;
+    align-items: baseline;
+    column-gap: 0.75rem;
+}
+
+.lista-cartoes .rotulo { font-weight: 600; }
+
+.lista-cartoes .valor { font-variant-numeric: tabular-nums; }
+
+/* A fatia é apoio, não manchete: o valor em reais é o número que decide.
+   --tinta-media, e não --tinta-fraca: medido contra o fundo claro, a fraca dá
+   3,1:1, abaixo dos 4,5:1 que esta folha diz seguir para texto. A média dá
+   6,2:1 e continua lendo como secundária. */
+.lista-cartoes .fatia {
+    color: var(--tinta-media);
+    font-size: 0.85rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.lista-cartoes .trilho-barra {
+    grid-column: 1 / -1;
+    margin-top: 0.4rem;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--g-trilho);
+    overflow: hidden;
+}
+
+.lista-cartoes .trilho-barra > span {
+    display: block;
+    height: 100%;
+    background: var(--c-azul);
+    border-radius: 3px;
+}
+
+/* O que não é de cartão é resto, não protagonista: fica cinza para não
+   competir com os cartões, que são o assunto do bloco. */
+.lista-cartoes .sem-cartao .rotulo { font-weight: 500; color: var(--tinta-media); }
+.lista-cartoes .sem-cartao .trilho-barra > span { background: var(--c-neutra); }
+
 /* ------------------------------------------------------------------ trilho
    Recolhido só com ícones; o » abre os rótulos. A largura é a MESMA variável
    nos dois estados, então a transição é uma linha e nada mais precisa saber

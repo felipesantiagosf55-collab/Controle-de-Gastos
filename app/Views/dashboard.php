@@ -257,6 +257,39 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
         </article>
     </section>
 
+    <?php if ($porCartao !== []): ?>
+        <?php $totalDoBloco = array_sum(array_column($porCartao, 'total')); ?>
+        <section class="por-cartao" aria-labelledby="titulo-por-cartao">
+            <h2 id="titulo-por-cartao">Gasto por cartão</h2>
+            <p class="nota">
+                Onde o gasto do mês foi parar. A fatura conta no mês que a regra do
+                cartão manda, por isso um cartão pode aparecer aqui com compras
+                feitas no mês passado.
+            </p>
+            <ul class="lista-cartoes">
+                <?php foreach ($porCartao as $faixa): ?>
+                    <?php
+                    $semCartao = $faixa['nome'] === null;
+                    // Divisão protegida: HAVING total > 0 garante que cada faixa é
+                    // positiva, então a soma só seria zero com a lista vazia — que
+                    // o if lá em cima já barrou. A guarda fica porque o custo é
+                    // nenhum e um 0/0 aqui derruba a tela inteira.
+                    $fatia = $totalDoBloco > 0 ? ($faixa['total'] / $totalDoBloco) * 100 : 0;
+                    ?>
+                    <li class="<?= $semCartao ? 'sem-cartao' : '' ?>">
+                        <span class="rotulo"><?= $e($semCartao ? 'Sem cartão' : $faixa['nome']) ?></span>
+                        <span class="valor"><?= $e($moeda($faixa['total'])) ?></span>
+                        <span class="fatia"><?= $e(number_format($fatia, 0)) ?>%</span>
+                        <span class="trilho-barra" aria-hidden="true">
+                            <span style="width: <?= $e(number_format($fatia, 1, '.', '')) ?>%"></span>
+                        </span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
+
+
     <?php if (!$somenteLeitura): ?>
         <?php
         // Depois de um erro, o formulário volta com o que foi digitado. Sem

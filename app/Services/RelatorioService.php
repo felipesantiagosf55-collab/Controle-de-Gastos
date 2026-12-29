@@ -28,6 +28,30 @@ final class RelatorioService
     }
 
     /**
+     * Gasto por cartão no mês, com o que não é de cartão nenhum num grupo à parte.
+     *
+     * Devolve lista vazia quando nenhum cartão aparece no mês. Sem essa regra,
+     * quem não usa cartão veria um bloco de uma linha só repetindo o total que
+     * já está no topo da tela — e quem tem cartão mas não importou nada naquele
+     * mês veria um bloco dizendo que 100% do gasto não é de cartão, o que é
+     * verdade e é inútil.
+     *
+     * @return list<array{nome: string|null, total: float}>
+     */
+    public function gastoPorCartao(int $userId, string $mes): array
+    {
+        $totais = $this->lancamentos->totaisPorCartao($userId, $mes);
+
+        foreach ($totais as $linha) {
+            if ($linha['nome'] !== null) {
+                return $totais;
+            }
+        }
+
+        return [];
+    }
+
+    /**
      * Renda e gasto de cada um dos últimos meses, do mais antigo ao mais novo.
      *
      * A lista de meses é montada aqui, e não tirada dos lançamentos, para que
