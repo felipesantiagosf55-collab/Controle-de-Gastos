@@ -34,6 +34,8 @@ $icones = [
     '/perfil' => '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/>',
 ];
 
+$iconeGuia = '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/>'
+    . '<path d="M8 19h6a4 4 0 0 0 0-8H10a4 4 0 0 1 0-8h6"/>';
 $iconeTema = '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/>';
 $iconeSair = '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="m10 16 4-4-4-4M14 12H3"/>';
 
@@ -100,6 +102,13 @@ $svg = static fn (string $tracado): string =>
             <span class="rotulo" id="rotulo-expandir">Fixar aberto</span>
         </button>
 
+
+        <?php /* Escondido ate o guia.js achar um roteiro para esta tela:
+                 botao que nao abre nada e pior que botao nenhum. */ ?>
+        <button type="button" class="guia-abrir" data-guia hidden title="Passo a passo">
+            <span class="icone"><?= $svg($iconeGuia) ?></span>
+            <span class="rotulo">Passo a passo</span>
+        </button>
 
         <noscript><style>.tema { display: none; }</style></noscript>
         <?php /* Sem id: o script acha os dois botões de tema pela classe. */ ?>
@@ -188,6 +197,11 @@ $iconeLancar = '<path d="M12 5v14M5 12h14"/>';
         </div>
 
         <div class="folha-rodape">
+            <button type="button" class="guia-abrir" data-guia hidden>
+                <span class="icone"><?= $svg($iconeGuia) ?></span>
+                <span class="rotulo">Passo a passo</span>
+            </button>
+
             <noscript><style>.folha-rodape .tema { display: none; }</style></noscript>
             <button type="button" class="tema" aria-pressed="false" title="Modo escuro">
                 <span class="icone"><?= $svg($iconeTema) ?></span>

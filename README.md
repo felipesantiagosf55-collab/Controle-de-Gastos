@@ -168,6 +168,64 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Um passo a passo que se cala onde a tela já fala
+
+Quem cria conta cai num painel vazio e não tem como adivinhar que a competência
+do cartão decide o mês da fatura. Agora um passo a passo escurece a tela,
+acende uma parte por vez e explica, em `public/js/guia.js` — JavaScript puro,
+sem dependência nova, sem passo de build.
+
+O desenho veio de um guia que já roda noutro projeto meu, e três decisões dele
+valeram a cópia:
+
+**Passo cujo elemento não está na tela é pulado.** Não é tolerância a erro: é o
+que faz um roteiro servir a telas que mudam de estado. O roteiro da conta nova
+tem 5 passos escritos e mostra 4 no desktop e 3 no celular, porque os dois
+menus — o da barra lateral e o do celular — estão os dois na lista e cada
+aparelho fica com o seu. Em `/importar`, sem cartão cadastrado, o passo que
+explica a escolha do cartão não aparece.
+
+**`quando` escolhe o roteiro pelo que está na tela**, então a mesma rota pode
+ter roteiros diferentes. O painel tem dois: um para a conta que ainda não
+lançou nada — onde o cartão de saldo é um convite, não um saldo — e outro para
+a conta com movimento. Falar de "o que sobrou" para quem não tem nada seria
+descrever uma tela que a pessoa não está vendo.
+
+**O auto-abrir só marca "visto" se a gravação der certo.** Ele abre uma vez por
+navegador, no painel. Com o `localStorage` bloqueado, marcar antes de conferir
+faria o guia abrir em toda visita.
+
+O holofote é um truque de uma linha: `box-shadow: 0 0 0 3px <cor>, 0 0 0 200vmax
+rgba(...)`. O escuro é a sombra do próprio retângulo, e o buraco iluminado é o
+retângulo. Sai mais barato que recortar uma máscara.
+
+Duas coisas foram **cortadas** depois de ver na tela:
+
+- O roteiro de `/historico` saiu inteiro. Aquela tela abre com dois parágrafos
+  que já explicam o retrato mensal e a reabertura, quase com as mesmas
+  palavras que eu tinha escrito. Tour que repete a página ensina a pessoa a
+  fechar o próximo.
+- Em `/cartoes`, o primeiro passo repetia a introdução da própria tela e saiu.
+  O passo da competência foi reescrito para acrescentar o que a tela não diz:
+  a regra pode mudar depois, e o que já foi importado fica no mês em que
+  entrou.
+
+Uma regressão que eu mesmo criei e corrigi: no rodapé da folha do celular o
+terceiro item passou a dar 345px de conteúdo em 326px disponíveis, cortando o
+"Sair". O guia leva a linha inteira — é o item que destoa dos outros dois e o
+mais útil para quem acabou de chegar.
+
+O modo de falhar deste recurso é silencioso: renomear uma classe numa view não
+quebra nada, só apaga um passo. `tests/Unit/RoteiroDoGuiaTest.php` fecha esse
+buraco — lê os seletores de dentro do `guia.js` e exige que cada um exista na
+view da rota. Trocando `.tabelas-lista` por `.tabelas-listas`, o teste falha.
+
+Verificado na tela, com uma conta criada na hora: abre sozinho na primeira
+visita e não na segunda; nos quatro passos o alvo fica inteiro na tela e a
+caixa não cobre o que aponta; funciona nos dois temas; no celular a folha
+"Mais" fecha quando o guia abre; e em `/perfil`, que não tem roteiro, o botão
+não aparece.
+
 ### O cinza que não servia para texto
 
 O commit anterior corrigiu o contraste de um bloco novo e deixou anotado que

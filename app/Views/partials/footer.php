@@ -385,4 +385,14 @@
             })();
 
         </script>
+<?php
+    /* Em arquivo, e nao aqui dentro, porque o guia e a unica parte do site que
+       a maioria das visitas nunca usa: assim ele e baixado uma vez e fica em
+       cache, em vez de viajar junto com o HTML de toda pagina.
+       O ?v= e a data do arquivo: sem isso, corrigir um texto do guia nao
+       chegaria em quem ja tem a versao antiga guardada. */
+    $guiaJs = \dirname(__DIR__, 3) . '/public/js/guia.js';
+    $guiaVersao = \is_file($guiaJs) ? (string) \filemtime($guiaJs) : '0';
+?>
+        <script src="/js/guia.js?v=<?= $guiaVersao ?>" defer></script>
     </body></html>
