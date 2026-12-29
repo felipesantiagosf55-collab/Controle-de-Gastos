@@ -626,7 +626,22 @@ a:hover { text-decoration-color: currentColor; }
     display: grid;
     gap: 1.25rem;
     margin-bottom: 2.5rem;
-    grid-template-columns: repeat(auto-fit, minmax(min(23rem, 100%), 1fr));
+
+    /* Um embaixo do outro, sempre — e isto é sobre tamanho, não sobre arrumação.
+       Lado a lado, cada cartão ficava com 502px dentro do container de 1088px,
+       e o SVG (viewBox de 620 de largura) encolhia para 0,73: o rótulo escrito
+       com 13px chegava à tela com 9,5px, menor que qualquer texto da página.
+       Empilhado, o cartão vai a 1024px, o MESMO desenho sobe para 1,57 e o
+       rótulo chega com 20px — a barra do "Alimentação fora" passou de 263px
+       para 678px de comprimento, que é o que se compara num gráfico de barras.
+
+       Não é auto-fit: numa tela larga ele voltaria a caber em duas colunas e
+       desfaria justamente o que se quer aqui. Uma coluna é a decisão, não o
+       que sobra quando não cabem duas.
+
+       O celular não muda nada com isto: lá já era uma coluna só, e o desenho
+       continua com a mesma escala e a mesma rolagem dentro de .grafico-rolagem. */
+    grid-template-columns: 1fr;
 }
 
 .grafico-card,

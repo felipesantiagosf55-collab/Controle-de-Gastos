@@ -168,6 +168,54 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Dois gráficos grandes, não quatro quadrantes
+
+Os gráficos do painel ficam um embaixo do outro. A mudança é de uma linha, mas
+é sobre **tamanho**, não sobre arrumação.
+
+Lado a lado, cada cartão ficava com 502px dentro do container de 1088px. O SVG
+tem `viewBox` de 620 de largura, então ele encolhia para **0,73** — e o rótulo
+escrito com 13px chegava à tela com **9,5px**, menor que qualquer outro texto
+da página. Empilhado, o cartão vai a 1024px, o mesmo desenho sobe para **1,57**
+e a barra da maior categoria passou de 263px para 678px de comprimento, que é
+exatamente o que se compara num gráfico de barras.
+
+Medido em quatro larguras, com os mesmos dados:
+
+| largura | cartão | escala | rótulo | rolagem dentro do cartão |
+|---|---|---|---|---|
+| 1280 e acima | 1024px | 1,57 | 20,4px | 0 |
+| 768 | 713px | 1,07 | 13,9px | 0 |
+| 375 | 335px | 0,568 | 7,4px | 66px |
+| 320 | — | — | — | 122px |
+
+As duas últimas linhas são idênticas às de antes: **no celular já era uma coluna
+só**, então empilhar não mudou nada lá.
+
+#### A alternativa que foi testada e recusada
+
+A 1,57 o rótulo do gráfico fica com 20,4px, maior que o `h2` do próprio cartão.
+A saída óbvia seria limitar a escala (`max-width` no svg), e ela foi colocada na
+tela para comparar: a 1,29 o texto cai para 16,8px, mas o gráfico encolhe para
+800px e sobram ~100px vazios de cada lado. Fica mais contido e **menor** — o
+oposto do pedido. Entre texto generoso e gráfico pequeno, ganhou o gráfico.
+
+Aumentar o `viewBox` em vez disso resolveria o tamanho do texto sem perder a
+largura, mas é o mesmo SVG que serve o celular: com 900 de `viewBox`, a escala
+lá cairia de 0,568 para 0,39 e o rótulo iria a 5,1px. Serviria a dois tamanhos
+de tela que não cabem no mesmo desenho, e o preço seria pago pelo celular.
+
+#### Por que `1fr` e não `auto-fit`
+
+`auto-fit` é o reflexo de quem escreve uma grade, e era o que estava ali. Numa
+tela larga ele volta a caber em duas colunas e desfaz tudo isto. Uma coluna é a
+decisão, não o que sobra quando não cabem duas — e `GraficosEmpilhadosTest`
+reclama se alguém trouxer o `auto-fit` de volta numa limpeza futura.
+
+Esse teste encontrou um erro nele mesmo logo de cara: a regra CSS explica em
+comentário por que *não* usa `auto-fit`, e a primeira versão da asserção leu
+essa frase como se fosse código. Agora ela tira os comentários antes de olhar.
+
 ### Sondar a hospedagem antes de escrever o código
 
 `public/sonda.php` existe para responder uma pergunta que a documentação da
