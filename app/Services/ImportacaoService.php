@@ -123,7 +123,13 @@ final class ImportacaoService
      * @param string $mesCompetencia mês 'AAAA-MM' em que o arquivo inteiro conta
      * @return array{gravados: int, recusados: list<string>}
      */
-    public function confirmar(int $userId, array $linhas, array $categoriaPorLinha, string $mesCompetencia): array
+    public function confirmar(
+        int $userId,
+        array $linhas,
+        array $categoriaPorLinha,
+        string $mesCompetencia,
+        ?int $cartaoId = null
+    ): array
     {
         // Antes de percorrer linha a linha: se o mês está fechado, TODAS caem
         // pelo mesmo motivo. Sem este atalho sai uma mensagem de recusa por
@@ -179,7 +185,8 @@ final class ImportacaoService
                     $linha['descricao'],
                     $linha['valor'],
                     $mesCompetencia . '-01',
-                    $linha['data']
+                    $linha['data'],
+                    $cartaoId
                 );
 
                 if (!$entrou) {

@@ -12,6 +12,8 @@ use App\Services\ImportacaoService;
  * @var list<string> $problemas
  * @var string $mesEscolhido
  * @var list<string> $mesesPossiveis
+ * @var int|null $cartaoEscolhido
+ * @var string|null $cartaoNome
  */
 
 $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -22,6 +24,9 @@ $linhas = $linhas ?? null;
 $problemas = $problemas ?? [];
 $mesEscolhido = $mesEscolhido ?? date('Y-m');
 $mesesPossiveis = $mesesPossiveis ?? [$mesEscolhido];
+$cartoes = $cartoes ?? [];
+$cartaoEscolhido = $cartaoEscolhido ?? null;
+$cartaoNome = $cartaoNome ?? null;
 
 // Rótulo curto para a etiqueta, e singular/plural para a frase do resumo.
 $situacoes = [
@@ -65,6 +70,20 @@ $novas = $contagem[ImportacaoService::NOVA] ?? 0;
             <label>Extrato em CSV ou fatura em PDF
                 <input type="file" name="extrato" accept=".csv,.pdf,text/csv,text/plain,application/pdf" required>
             </label>
+            <?php if ($cartoes !== []): ?>
+                <label>De qual cartão
+                    <select name="cartao_id">
+                        <option value="">Não é de cartão</option>
+                        <?php foreach ($cartoes as $cartao): ?>
+                            <option value="<?= $e($cartao['id']) ?>"><?= $e($cartao['nome']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+                <small class="dica">
+                    Dizendo o cartão, o mês da fatura já vem certo pela regra dele —
+                    sem isso, o mês é adivinhado pelas datas do arquivo.
+                </small>
+            <?php endif; ?>
             <button type="submit">Analisar arquivo</button>
         </form>
     <?php endif; ?>
@@ -115,6 +134,10 @@ $novas = $contagem[ImportacaoService::NOVA] ?? 0;
     <form method="post" action="/importar/confirmar">
         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
 
+        <?php if ($cartaoEscolhido !== null): ?>
+            <input type="hidden" name="cartao_id" value="<?= $e($cartaoEscolhido) ?>">
+        <?php endif; ?>
+
         <div class="form-card">
             <label>Lançar tudo no mês de
                 <select name="mes_competencia">
@@ -129,6 +152,9 @@ $novas = $contagem[ImportacaoService::NOVA] ?? 0;
                 A fatura inteira conta neste mês, mesmo quando as compras são de
                 meses diferentes — é o salário que paga ela. O dia de cada compra
                 continua guardado e aparece na lista de gastos.
+                <?php if ($cartaoNome !== null): ?>
+                    <br>Mês calculado pela regra do <strong><?= $e($cartaoNome) ?></strong>.
+                <?php endif; ?>
             </small>
         </div>
 

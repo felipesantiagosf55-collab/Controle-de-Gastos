@@ -345,4 +345,77 @@ final class ImportacaoServiceTest extends TestCase
         self::assertSame('2026-12-11', $linha['data_competencia']);
         self::assertNull($linha['data_compra'], 'não vira linha de fatura por ter sido editada');
     }
+
+    /**
+     * O lançamento importado guarda de qual cartão ele veio.
+     *
+     * Sem isso, "quanto gastei no Mercado Pago em dezembro" não tem resposta:
+     * depois de importada, a compra fica indistinguível de uma digitada.
+     */
+    public function testOCartaoFicaGravadoNoLancamento(): void
+    {
+        $this->pdo->exec(
+            "INSERT INTO cartoes (id, usuario_id, nome, dia_fechamento, dia_vencimento, competencia)
+             VALUES (7, 1, 'Mercado Pago', 5, 12, 'mes_anterior')"
+        );
+
+        $linhas = [
+            $this->linha('2026-12-28', 'Mercado do cartão', 80.00),
+            $this->linha('2027-01-04', 'Padaria do cartão', 20.00),
+        ];
+        $categorias = [0 => self::MINHA_CATEGORIA, 1 => self::MINHA_CATEGORIA];
+
+        $resultado = $this->importacao->confirmar(1, $linhas, $categorias, self::MES, 7);
+
+        self::assertSame(2, $resultado['gravados']);
+
+        $linha = $this->umaLinha(
+            "SELECT COUNT(*) AS n, MIN(cartao_id) AS menor, MAX(cartao_id) AS maior
+               FROM lancamentos WHERE usuario_id = 1"
+        );
+        self::assertSame('2', (string) $linha['n']);
+        self::assertSame('7', (string) $linha['menor']);
+        self::assertSame('7', (string) $linha['maior']);
+    }
+
+    /** Lançamento digitado à mão não tem cartão, e isso precisa continuar NULL. */
+    public function testImportarSemCartaoDeixaOVinculoVazio(): void
+    {
+        $linhas = [$this->linha('2026-12-10', 'Sem cartão', 30.00)];
+
+        $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA], self::MES);
+
+        $linha = $this->umaLinha('SELECT cartao_id FROM lancamentos WHERE usuario_id = 1');
+        self::assertNull($linha['cartao_id']);
+    }
+
+    /**
+     * Apagar o cartão não apaga o que foi gasto nele.
+     *
+     * A confirmação de excluir cartão promete isso em texto. Com CASCADE na
+     * chave estrangeira, a promessa seria mentira e meses de gasto já conferido
+     * sumiriam junto — por isso a migração usa SET NULL, e por isso isto é
+     * testado contra o banco de verdade, que é quem aplica a regra.
+     */
+    public function testApagarOCartaoNaoApagaOsGastosDele(): void
+    {
+        $this->pdo->exec(
+            "INSERT INTO cartoes (id, usuario_id, nome, dia_fechamento, dia_vencimento)
+             VALUES (8, 1, 'Nubank', 14, 20)"
+        );
+        $this->importacao->confirmar(
+            1,
+            [$this->linha('2026-12-10', 'Compra no Nubank', 55.40)],
+            [0 => self::MINHA_CATEGORIA],
+            self::MES,
+            8
+        );
+
+        $this->pdo->exec('DELETE FROM cartoes WHERE id = 8');
+
+        $linha = $this->umaLinha('SELECT descricao, valor, cartao_id FROM lancamentos WHERE usuario_id = 1');
+        self::assertSame('Compra no Nubank', $linha['descricao']);
+        self::assertSame('55.40', (string) $linha['valor']);
+        self::assertNull($linha['cartao_id'], 'o vínculo some, o gasto fica');
+    }
 }

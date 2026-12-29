@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\AuthMiddleware;
 use App\Core\CicloDeFatura;
+use App\Core\CompetenciaDaFatura;
 use App\Core\Csrf;
 use App\Core\Digitado;
 use App\Core\Entrada;
@@ -49,6 +50,7 @@ final class CartaoController
         $nome = Entrada::texto($request->input('nome'), self::TAMANHO_DO_NOME);
         $fechamento = $this->dia($request->input('dia_fechamento'));
         $vencimento = $this->dia($request->input('dia_vencimento'));
+        $competencia = $this->competencia($request->input('competencia'));
         $erros = $this->conferir($nome, $fechamento, $vencimento);
 
         if ($nome !== null && $this->cartoes->nomeJaUsado($userId, $nome)) {
@@ -62,11 +64,12 @@ final class CartaoController
                 'nome' => $request->input('nome'),
                 'dia_fechamento' => $request->input('dia_fechamento'),
                 'dia_vencimento' => $request->input('dia_vencimento'),
+                'competencia' => $request->input('competencia'),
             ]);
             Response::redirect('/cartoes');
         }
 
-        $this->cartoes->criar($userId, (string) $nome, (int) $fechamento, (int) $vencimento);
+        $this->cartoes->criar($userId, (string) $nome, (int) $fechamento, (int) $vencimento, $competencia);
         Flash::sucesso('Cartão cadastrado.');
         Response::redirect('/cartoes');
     }
@@ -86,6 +89,7 @@ final class CartaoController
         $nome = Entrada::texto($request->input('nome'), self::TAMANHO_DO_NOME);
         $fechamento = $this->dia($request->input('dia_fechamento'));
         $vencimento = $this->dia($request->input('dia_vencimento'));
+        $competencia = $this->competencia($request->input('competencia'));
         $erros = $this->conferir($nome, $fechamento, $vencimento);
 
         if ($nome !== null && $this->cartoes->nomeJaUsado($userId, $nome, $id)) {
@@ -97,7 +101,7 @@ final class CartaoController
             Response::redirect('/cartoes');
         }
 
-        $this->cartoes->atualizar($userId, $id, (string) $nome, (int) $fechamento, (int) $vencimento);
+        $this->cartoes->atualizar($userId, $id, (string) $nome, (int) $fechamento, (int) $vencimento, $competencia);
         Flash::sucesso('Cartão atualizado.');
         Response::redirect('/cartoes');
     }
@@ -173,5 +177,20 @@ final class CartaoController
         }
 
         return (int) $_SESSION['user_id'];
+    }
+
+    /**
+     * Regra de pagamento do cartão, ou a mais comum quando vier qualquer coisa.
+     *
+     * Cai no padrão em vez de virar erro de validação: é uma lista fechada num
+     * <select>, então valor fora dela não é usuário se enganando digitando —
+     * é formulário adulterado, e aí o certo é o pedido seguir com o padrão
+     * seguro em vez de ensinar quais valores existem.
+     */
+    private function competencia(mixed $valor): string
+    {
+        return CompetenciaDaFatura::regraValida($valor)
+            ? (string) $valor
+            : CompetenciaDaFatura::MES_DO_FECHAMENTO;
     }
 }

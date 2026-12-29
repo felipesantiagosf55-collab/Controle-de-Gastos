@@ -168,6 +168,65 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### A regra está no cartão, não no arquivo
+
+O mês de uma fatura importada vinha de um palpite: o mês onde estava a maioria
+das compras. Acerta bastante e erra calado, porque a resposta certa **não está
+no arquivo** — está em como a pessoa paga aquele cartão.
+
+Agora cada cartão guarda com qual salário ele é pago, e a importação pergunta
+de qual cartão é o arquivo. São duas contas em sequência, separadas de
+propósito, porque cada uma erra de um jeito diferente:
+
+```
+compras + dia de fechamento  ->  em que mês a fatura fechou
+mês do fechamento + regra    ->  com qual salário ela é paga
+```
+
+Os dois cartões que motivaram isto, com o mesmo arquivo de compras:
+
+| cartão | fecha | regra | fatura fecha em | conta em |
+|---|---|---|---|---|
+| Nubank | dia 14 | mês do fechamento | 14/12 | dezembro |
+| Mercado Pago | dia 05 | mês anterior | 05/01 | dezembro |
+
+#### Onde o palpite errava
+
+Medido na tela, com o mesmo arquivo — quatro compras do Nubank, três em
+novembro e uma em 12/12:
+
+| | mês escolhido |
+|---|---|
+| sem dizer o cartão (palpite da maioria) | novembro |
+| dizendo "Nubank" (regra) | **dezembro** |
+
+A fatura fecha em 14/12 e é paga com o salário de dezembro, então novembro
+estava errado — e errado em silêncio, que é o pior tipo. O palpite continua
+existindo, para o extrato que não é de cartão e para a fatura de onde não dá
+para deduzir o fechamento.
+
+Reparei ao escrever o teste que, para um cartão que fecha dia 05 com regra
+"mês anterior", palpite e regra **dão a mesma resposta**: o ciclo 06/11–05/12
+é quase todo novembro, e "mês anterior ao fechamento" também é novembro. Era
+por isso que o palpite parecia funcionar. A divergência aparece em cartão de
+fechamento alto, e o primeiro arquivo que montei para demonstrar não
+demonstrava nada.
+
+#### O dia 31 de fevereiro
+
+Cartão pode fechar dia 31, e fevereiro não tem dia 31. A comparação "a compra
+é depois do fechamento?" encurta o dia para o último do mês antes de comparar;
+sem isso, um cartão que fechasse dia 30 jogaria a compra de 28/02 para a
+fatura de março.
+
+#### Apagar o cartão não apaga o que foi gasto nele
+
+A confirmação de excluir cartão já prometia isso em texto. Com `CASCADE` na
+chave estrangeira a promessa seria mentira, e apagar um cartão levaria junto
+meses de gasto já conferido — por isso `ON DELETE SET NULL`: o vínculo some, o
+dinheiro gasto fica. Confirmado na tela: cartão excluído, os R$ 490,00 de
+dezembro de pé.
+
 ### Reabrir um mês que já fechou
 
 O fechamento é automático: todo mês anterior ao corrente fecha sozinho na

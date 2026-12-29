@@ -118,13 +118,15 @@ final class PdoLancamentoRepository
         string $descricao,
         float $valor,
         string $data,
-        ?string $dataCompra = null
+        ?string $dataCompra = null,
+        ?int $cartaoId = null
     ): bool {
         $statement = $this->pdo->prepare(
-            "INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia, data_compra)
-             SELECT ?, id, ?, ?, 'gasto', ?, ? FROM categorias WHERE id = ? AND tipo = 'variavel' AND usuario_id = ?"
+            "INSERT INTO lancamentos
+                 (usuario_id, categoria_id, cartao_id, descricao, valor, tipo, data_competencia, data_compra)
+             SELECT ?, id, ?, ?, ?, 'gasto', ?, ? FROM categorias WHERE id = ? AND tipo = 'variavel' AND usuario_id = ?"
         );
-        $statement->execute([$userId, $descricao, $valor, $data, $dataCompra, $categoria, $userId]);
+        $statement->execute([$userId, $cartaoId, $descricao, $valor, $data, $dataCompra, $categoria, $userId]);
 
         return $statement->rowCount() > 0;
     }

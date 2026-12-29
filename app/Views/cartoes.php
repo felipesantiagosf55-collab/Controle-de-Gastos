@@ -54,6 +54,20 @@ $velho = static fn (string $campo, string $padrao = ''): string
             <input name="dia_vencimento" type="number" min="1" max="31" required inputmode="numeric"
                    placeholder="10" value="<?= $e($velho('dia_vencimento')) ?>">
         </label>
+        <label>Pago com
+            <select name="competencia">
+                <?php foreach (\App\Core\CompetenciaDaFatura::regras() as $valor => $rotulo): ?>
+                    <option value="<?= $e($valor) ?>"
+                        <?= $velho('competencia', \App\Core\CompetenciaDaFatura::MES_DO_FECHAMENTO) === $valor ? 'selected' : '' ?>>
+                        <?= $e($rotulo) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <small class="dica">
+            É isto que decide em que mês a fatura importada vai contar. Um cartão
+            que fecha dia 05 costuma ser pago com o salário do mês anterior.
+        </small>
         <button type="submit">Cadastrar cartão</button>
     </form>
 
@@ -119,6 +133,16 @@ $velho = static fn (string $campo, string $padrao = ''): string
                                             <label>Vence no dia
                                                 <input name="dia_vencimento" type="number" min="1" max="31" required
                                                        value="<?= $e($cartao['dia_vencimento']) ?>">
+                                            </label>
+                                            <label>Pago com
+                                                <select name="competencia">
+                                                    <?php foreach (\App\Core\CompetenciaDaFatura::regras() as $valor => $rotulo): ?>
+                                                        <option value="<?= $e($valor) ?>"
+                                                            <?= ($cartao['competencia'] ?? '') === $valor ? 'selected' : '' ?>>
+                                                            <?= $e($rotulo) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
                                             </label>
                                             <button type="submit">Salvar</button>
                                         </form>

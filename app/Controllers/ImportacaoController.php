@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\AuthMiddleware;
+use App\Core\CompetenciaDaFatura;
 use App\Core\Csrf;
 use App\Core\ExtratoCsv;
 use App\Core\ExtratoPdf;
@@ -28,6 +29,8 @@ use App\Services\ImportacaoService;
 final class ImportacaoController
 {
     private const TAMANHO_MAXIMO = 5242880; // 5 MB: CSV é minúsculo, PDF de fatura tem ~100 KB
+    private const CARTAO_NA_SESSAO = 'importacao_cartao';
+
     private const CHAVE_NA_SESSAO = 'importacao_linhas';
 
     public function __construct(
@@ -104,12 +107,19 @@ final class ImportacaoController
 
         $_SESSION[self::CHAVE_NA_SESSAO] = $lido['linhas'];
 
-        $mes = ImportacaoService::mesSugerido($lido['linhas']);
+        // porId() filtra pelo dono: um id trocado no formulário não dá acesso
+        // ao cartão de outra conta, só devolve null e cai no palpite.
+        $cartao = $this->cartaoEscolhido($userId, $request->input('cartao_id'));
+        $mes = self::mesDoArquivo($lido['linhas'], $cartao);
+
+        $_SESSION[self::CARTAO_NA_SESSAO] = $cartao === null ? null : (int) $cartao['id'];
 
         Response::view('importar', [
             'csrf' => Csrf::token(),
             'cartoes' => $this->cartoes->doUsuario($userId, false),
             'categorias' => $this->categorias->doUsuario($userId, 'variavel'),
+            'cartaoEscolhido' => $cartao === null ? null : (int) $cartao['id'],
+            'cartaoNome' => $cartao === null ? null : (string) $cartao['nome'],
             'mesEscolhido' => $mes,
             'mesesPossiveis' => self::mesesPossiveis($lido['linhas']),
             'linhas' => $this->importacao->analisar($userId, $lido['linhas'], $mes),
@@ -151,18 +161,25 @@ final class ImportacaoController
             $this->falhar('Escolha uma categoria para os lançamentos marcados.');
         }
 
+        $cartao = $this->cartaoEscolhido($userId, $_SESSION[self::CARTAO_NA_SESSAO] ?? null);
         $mes = self::mesValido($request->input('mes_competencia'))
-            ?? ImportacaoService::mesSugerido($linhas);
+            ?? self::mesDoArquivo($linhas, $cartao);
 
         try {
-            $resultado = $this->importacao->confirmar($userId, $linhas, $categoriaPorLinha, $mes);
+            $resultado = $this->importacao->confirmar(
+                $userId,
+                $linhas,
+                $categoriaPorLinha,
+                $mes,
+                $cartao === null ? null : (int) $cartao['id']
+            );
         } catch (\RuntimeException $erro) {
             // Transação revertida: nada entrou. Dizer isso evita o usuário
             // reimportar achando que entrou pela metade.
             $this->falhar($erro->getMessage() . ' Nenhum lançamento foi importado.');
         }
 
-        unset($_SESSION[self::CHAVE_NA_SESSAO]);
+        unset($_SESSION[self::CHAVE_NA_SESSAO], $_SESSION[self::CARTAO_NA_SESSAO]);
 
         if ($resultado['gravados'] > 0) {
             Flash::sucesso($resultado['gravados'] === 1
@@ -244,5 +261,50 @@ final class ImportacaoController
         }
 
         return $valor;
+    }
+
+    /**
+     * Mês do arquivo: pela regra do cartão quando há cartão, senão pelo palpite.
+     *
+     * A regra do cartão é a resposta certa — ela sabe com qual salário aquela
+     * fatura é paga, o que o conteúdo do arquivo não diz. O palpite continua
+     * existindo para o extrato que não é de cartão nenhum, e para a fatura em
+     * que não dá para deduzir o fechamento (arquivo só com pagamento, por
+     * exemplo), onde paraOArquivo() devolve null.
+     *
+     * @param list<array{data: string, descricao: string, valor: float, credito: bool}> $linhas
+     * @param array<string, mixed>|null $cartao
+     */
+    private static function mesDoArquivo(array $linhas, ?array $cartao): string
+    {
+        $palpite = ImportacaoService::mesSugerido($linhas);
+
+        if ($cartao === null) {
+            return $palpite;
+        }
+
+        // Só compras definem o ciclo: o pagamento da fatura anterior aparece
+        // dentro do extrato e tem data perto do fechamento, então deixá-lo
+        // entrar empurraria o mês do fechamento para a frente.
+        $datas = [];
+        foreach ($linhas as $linha) {
+            if (!$linha['credito']) {
+                $datas[] = $linha['data'];
+            }
+        }
+
+        return CompetenciaDaFatura::paraOArquivo(
+            $datas,
+            (int) $cartao['dia_fechamento'],
+            (string) $cartao['competencia']
+        ) ?? $palpite;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function cartaoEscolhido(int $userId, mixed $id): ?array
+    {
+        $id = is_numeric($id) ? (int) $id : 0;
+
+        return $id > 0 ? $this->cartoes->porId($userId, $id) : null;
     }
 }

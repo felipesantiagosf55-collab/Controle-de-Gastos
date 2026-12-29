@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\CompetenciaDaFatura;
 use PDO;
 
 /** Só a tabela `cartoes`. Toda consulta é presa ao dono. */
@@ -43,23 +44,42 @@ final class PdoCartaoRepository
         return $statement->fetchColumn() !== false;
     }
 
-    public function criar(int $userId, string $nome, int $diaFechamento, int $diaVencimento): bool
+    /**
+     * O padrão repete o DEFAULT da coluna de propósito: cartão sem regra dita
+     * é cartão pago no mês em que fecha, que é o caso comum. Quem cadastra
+     * pela tela sempre manda um valor — o <select> não tem opção vazia.
+     */
+    public function criar(
+        int $userId,
+        string $nome,
+        int $diaFechamento,
+        int $diaVencimento,
+        string $competencia = CompetenciaDaFatura::MES_DO_FECHAMENTO
+    ): bool
     {
         $statement = $this->pdo->prepare(
-            'INSERT INTO cartoes (usuario_id, nome, dia_fechamento, dia_vencimento) VALUES (?, ?, ?, ?)'
+            'INSERT INTO cartoes (usuario_id, nome, dia_fechamento, dia_vencimento, competencia)
+             VALUES (?, ?, ?, ?, ?)'
         );
-        $statement->execute([$userId, $nome, $diaFechamento, $diaVencimento]);
+        $statement->execute([$userId, $nome, $diaFechamento, $diaVencimento, $competencia]);
 
         return $statement->rowCount() > 0;
     }
 
-    public function atualizar(int $userId, int $id, string $nome, int $diaFechamento, int $diaVencimento): bool
+    public function atualizar(
+        int $userId,
+        int $id,
+        string $nome,
+        int $diaFechamento,
+        int $diaVencimento,
+        string $competencia = CompetenciaDaFatura::MES_DO_FECHAMENTO
+    ): bool
     {
         $statement = $this->pdo->prepare(
-            'UPDATE cartoes SET nome = ?, dia_fechamento = ?, dia_vencimento = ?
+            'UPDATE cartoes SET nome = ?, dia_fechamento = ?, dia_vencimento = ?, competencia = ?
               WHERE id = ? AND usuario_id = ?'
         );
-        $statement->execute([$nome, $diaFechamento, $diaVencimento, $id, $userId]);
+        $statement->execute([$nome, $diaFechamento, $diaVencimento, $competencia, $id, $userId]);
 
         return $statement->rowCount() > 0;
     }
