@@ -49,7 +49,7 @@ final class RegisterController
         }
 
         $this->register->register($nome, $email, $senha);
-        $this->auth->login($email, $senha);
+        $this->auth->login($email, $senha, (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
 
         Flash::sucesso('Conta criada. Bem-vindo!');
         Response::redirect('/dashboard');

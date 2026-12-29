@@ -82,7 +82,10 @@ final class BancoDeTeste
     public static function limpar(PDO $pdo): void
     {
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (['historico_mensal', 'lancamentos', 'despesas_fixas', 'rendas', 'cartoes', 'categorias', 'usuarios'] as $tabela) {
+        // tentativas_login vem antes de usuarios: a FK é ON DELETE CASCADE, mas
+        // TRUNCATE não dispara cascade — tabela nova esquecida aqui vira teste
+        // que passa sozinho e falha na suíte inteira.
+        foreach (['historico_mensal', 'lancamentos', 'despesas_fixas', 'rendas', 'cartoes', 'categorias', 'tentativas_login', 'usuarios'] as $tabela) {
             $pdo->exec("TRUNCATE TABLE `{$tabela}`");
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');

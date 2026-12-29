@@ -29,6 +29,7 @@ use App\Repositories\PdoDespesaFixaRepository;
 use App\Repositories\PdoHistoricoRepository;
 use App\Repositories\PdoLancamentoRepository;
 use App\Repositories\PdoRendaRepository;
+use App\Repositories\PdoTentativaLoginRepository;
 use App\Repositories\PdoUserRepository;
 use App\Seeders\CategoriaSeeder;
 use App\Services\AuthService;
@@ -75,7 +76,8 @@ $rendas = new PdoRendaRepository($pdo);
 $historico = new PdoHistoricoRepository($pdo);
 
 // Serviços: aqui moram as regras que cruzam mais de uma tabela.
-$autenticacao = new AuthService($usuarios);
+$tentativasDeLogin = new PdoTentativaLoginRepository($pdo);
+$autenticacao = new AuthService($usuarios, $tentativasDeLogin);
 $fechamento = new FechamentoMensalService($pdo);
 $despesasFixas = new DespesaFixaService($pdo, $despesasFixasRepo, $lancamentos);
 $relatorios = new RelatorioService($lancamentos, $rendas);
@@ -83,7 +85,7 @@ $relatorios = new RelatorioService($lancamentos, $rendas);
 // Controllers.
 $auth = new AuthController($autenticacao);
 $registro = new RegisterController(new RegisterService($usuarios, new CategoriaSeeder($pdo)), $autenticacao);
-$perfil = new ProfileController($usuarios, new ProfileService($usuarios), $autenticacao);
+$perfil = new ProfileController($usuarios, new ProfileService($usuarios, $tentativasDeLogin), $autenticacao);
 $agenda = new AgendaController(new AgendaService($usuarios, $cartoes));
 $dashboard = new DashboardController(
     new DashboardService($lancamentos, $historico),

@@ -9,9 +9,14 @@ interface UserRepositoryInterface
     /** @return array<string, mixed>|null */
     public function findByEmail(string $email): ?array;
     public function create(string $nome, string $email, string $senhaHash): int;
-    public function incrementFailedAttempts(int $id, int $tentativas): void;
-    public function lockUntil(int $id, string $bloqueadoAte): void;
-    public function resetFailedAttempts(int $id): void;
+
+    /**
+     * Marca que a pessoa entrou agora.
+     *
+     * Substitui resetFailedAttempts(): a contagem de erros saiu daqui para
+     * tentativas_login, com chave (conta, IP) — ver a migração 009.
+     */
+    public function registrarAcesso(int $id): void;
     public function updateFoto(int $id, ?string $foto): void;
 
     public function updateNome(int $id, string $nome): void;

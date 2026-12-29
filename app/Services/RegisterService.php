@@ -30,7 +30,11 @@ final class RegisterService
             $erros[] = 'Já existe uma conta com esse e-mail.';
         }
 
-        if (strlen($senha) < 8) {
+        // mb_strlen, e não strlen: strlen conta BYTES, então uma senha de
+        // 7 letras acentuadas tem 9 bytes e passaria por um mínimo de 8 —
+        // enquanto o minlength="8" do navegador, que conta caracteres, a
+        // recusaria. Cliente e servidor precisam falar da mesma coisa.
+        if (mb_strlen($senha) < 8) {
             $erros[] = 'A senha precisa ter pelo menos 8 caracteres.';
         }
 

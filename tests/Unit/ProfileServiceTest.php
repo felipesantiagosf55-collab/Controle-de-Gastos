@@ -63,11 +63,9 @@ final class UsuariosEmMemoria implements UserRepositoryInterface
         return 0;
     }
 
-    public function incrementFailedAttempts(int $id, int $tentativas): void {}
+    public function registrarAcesso(int $id): void {}
 
-    public function lockUntil(int $id, string $bloqueadoAte): void {}
 
-    public function resetFailedAttempts(int $id): void {}
 
     public function updateFoto(int $id, ?string $foto): void
     {
@@ -109,7 +107,8 @@ final class ProfileServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->usuarios = new UsuariosEmMemoria();
-        $this->perfil = new ProfileService($this->usuarios);
+        // null: este teste não toca em bloqueio por tentativas.
+        $this->perfil = new ProfileService($this->usuarios, null);
     }
 
     public function testTrocaONome(): void

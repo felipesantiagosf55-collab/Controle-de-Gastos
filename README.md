@@ -168,6 +168,94 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Errar a senha não entrega quem tem conta
+
+Três buracos pequenos do login, que só juntos ficavam claros.
+
+#### A mensagem dizia demais
+
+Quem errava a senha de uma conta bloqueada ouvia "Conta bloqueada
+temporariamente". Quem errava a senha de um e-mail sem cadastro ouvia "Login ou
+senha inválidos". A diferença não é cosmética: é uma consulta. Tentar uma senha
+qualquer em cada e-mail de uma lista separava, pela resposta, quem tem conta de
+quem não tem.
+
+Agora senha errada responde **sempre a mesma frase**, nos três casos:
+
+| situação | antes | agora |
+|---|---|---|
+| senha errada, conta existe | "Login ou senha inválidos." | "Login ou senha inválidos." |
+| senha errada, conta não existe | "Login ou senha inválidos." | "Login ou senha inválidos." |
+| senha errada, conta bloqueada | "Conta bloqueada… em 15 min." | "Login ou senha inválidos." |
+| **senha certa**, conta bloqueada | "Conta bloqueada… em 15 min." | "Muitas tentativas erradas deste aparelho. Tente de novo em 15 min." |
+
+A última linha é o ponto. Só se diz do bloqueio a **quem provou saber a senha** —
+e quem provou saber a senha não aprende nada com isso. O dono continua sabendo
+por que não entra e quanto falta; quem está chutando não ganha nem a confirmação
+de que o e-mail existe. A senha certa durante o bloqueio **não** entra: o
+bloqueio sem isso não bloquearia nada.
+
+#### O tempo dizia o mesmo que a mensagem
+
+Calar a mensagem não bastava. `password_verify()` só rodava quando a conta
+existia, então e-mail sem cadastro respondia na hora e e-mail com cadastro
+esperava o bcrypt inteiro — umas 500 vezes mais. A resposta ficava igual e o
+relógio continuava contando.
+
+Agora, quando a conta não existe, a senha é conferida contra um **hash de
+isca** (`AuthService::HASH_DE_ISCA`, de um valor aleatório que não destranca
+coisa nenhuma). O trabalho de CPU passou a ser o mesmo nos dois casos. Medido no
+app rodando, cinco amostras de cada, mediana:
+
+| e-mail | antes (esperado) | medido agora |
+|---|---|---|
+| com conta | ~115 ms | 114,7 ms |
+| sem conta | ~0,2 ms | 123,9 ms |
+
+Razão 1,08 — dentro do ruído da rede local.
+
+#### O bloqueio protegia a conta atacando o dono
+
+O pior dos três, e o que menos parecia bug. O contador morava em
+`usuarios.tentativas_login`: era **da conta**, não de quem errou. Quem soubesse
+o e-mail errava cinco senhas e trancava o dono por 15 minutos, de novo e de
+novo, para sempre. A proteção era o ataque.
+
+A contagem mudou para a tabela `tentativas_login`, com chave
+**(usuario_id, ip)** (migração 009). O bloqueio passa a pertencer ao IP que o
+mereceu: o dono, de outro lugar, nunca é trancado pelo erro de um terceiro.
+
+Alternativas descartadas, e por quê:
+
+| opção | por que não |
+|---|---|
+| atraso progressivo (`sleep`) | segura um worker PHP por tentativa; na InfinityFree, que tem pouquíssima concorrência, isso é uma negação de serviço pior que a que se queria resolver |
+| guardar só o IP que bloqueou, numa coluna | o **contador** continuaria compartilhado: o atacante gastaria as cinco tentativas, e o primeiro erro de digitação do dono o trancaria |
+
+O preço do desenho escolhido é real e vale dizer: **quem tiver muitos IPs ganha
+cinco tentativas em cada um**. Mas quem tem muitos IPs já derrotava o bloqueio
+por conta — usava-o justamente para trancar o dono. Trocamos uma negação de
+serviço garantida por um limite mais fraco, e esse é o lado certo da troca.
+
+Sobre o IP guardado: fica em claro. Um SHA-256 de IPv4 se quebra por força bruta
+em segundos, então "hash" ali seria privacidade de fachada. A escolha foi guardar
+pouco e apagar cedo — `limparAntigas()` roda de carona no login errado (a
+hospedagem não tem cron) e apaga o que já não conta nem bloqueia, depois de
+7 dias.
+
+As colunas `tentativas_login` e `bloqueado_ate` saíram de `usuarios`. Eram
+contadores transitórios, sem valor histórico, e duas contagens vivas ao mesmo
+tempo seriam uma armadilha para quem lesse o código depois.
+
+#### `strlen` contava bytes, o navegador contava letras
+
+O formulário manda `minlength="8"`, que o navegador conta em **caracteres**. O
+servidor conferia com `strlen()`, que conta **bytes** — e em UTF-8 cada letra
+acentuada ocupa dois. `açúcaré` tem 7 letras e 10 bytes: o navegador recusava e
+o servidor aceitava. Como quem posta na mão nem passa pelo navegador, quem valia
+era o servidor, pelo lado errado. Agora é `mb_strlen()`, e cliente e servidor
+falam da mesma coisa.
+
 ### Ver um mês que já passou
 
 Antes o painel era `date('Y-m')` cravado, e `/historico` mostrava só quatro

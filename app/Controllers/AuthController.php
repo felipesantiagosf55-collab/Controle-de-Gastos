@@ -28,9 +28,15 @@ final class AuthController
             return;
         }
 
+        // REMOTE_ADDR, e não X-Forwarded-For: o segundo é cabeçalho do
+        // cliente, e quem quisesse tentativas infinitas mandaria um valor
+        // diferente a cada vez. Ver AuthService::login().
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+
         $entrou = $this->auth->login(
             (string) $request->input('login'),
-            (string) $request->input('password')
+            (string) $request->input('password'),
+            $ip
         );
 
         if ($entrou) {

@@ -42,21 +42,9 @@ final class PdoUserRepository implements UserRepositoryInterface
         return (int) $this->pdo->lastInsertId();
     }
 
-    public function incrementFailedAttempts(int $id, int $tentativas): void
+    public function registrarAcesso(int $id): void
     {
-        $statement = $this->pdo->prepare('UPDATE usuarios SET tentativas_login = ? WHERE id = ?');
-        $statement->execute([$tentativas, $id]);
-    }
-
-    public function lockUntil(int $id, string $bloqueadoAte): void
-    {
-        $statement = $this->pdo->prepare('UPDATE usuarios SET tentativas_login = 0, bloqueado_ate = ? WHERE id = ?');
-        $statement->execute([$bloqueadoAte, $id]);
-    }
-
-    public function resetFailedAttempts(int $id): void
-    {
-        $statement = $this->pdo->prepare('UPDATE usuarios SET tentativas_login = 0, bloqueado_ate = NULL, ultimo_acesso = NOW() WHERE id = ?');
+        $statement = $this->pdo->prepare('UPDATE usuarios SET ultimo_acesso = NOW() WHERE id = ?');
         $statement->execute([$id]);
     }
 
@@ -104,10 +92,11 @@ final class PdoUserRepository implements UserRepositoryInterface
 
     public function updateSenha(int $id, string $senhaHash): void
     {
-        // Trocar a senha também zera o bloqueio por tentativas: quem provou a
-        // senha atual não deve continuar preso a um bloqueio antigo.
+        // Zerar o bloqueio ao trocar a senha continua valendo, mas não é mais
+        // aqui: o contador mudou para tentativas_login (migração 009), e quem
+        // o limpa é o ProfileService, chamando limparConta().
         $statement = $this->pdo->prepare(
-            'UPDATE usuarios SET senha = ?, tentativas_login = 0, bloqueado_ate = NULL WHERE id = ?'
+            'UPDATE usuarios SET senha = ? WHERE id = ?'
         );
         $statement->execute([$senhaHash, $id]);
     }

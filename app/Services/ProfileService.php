@@ -28,7 +28,16 @@ final class ProfileService
     /** A palavra que a pessoa digita para confirmar a exclusão. */
     public const PALAVRA_DE_EXCLUSAO = 'EXCLUIR';
 
-    public function __construct(private readonly UserRepositoryInterface $users) {}
+    /**
+      * $tentativas é anulável e sem valor padrão de propósito: limpar o
+      * bloqueio é um agrado, não o trabalho deste serviço, e o teste de
+      * unidade passa null explicitamente em vez de a dependência sumir por
+      * descuido de quem construir.
+      */
+    public function __construct(
+        private readonly UserRepositoryInterface $users,
+        private readonly ?\App\Repositories\PdoTentativaLoginRepository $tentativas
+    ) {}
 
     /** @return string[] */
     public function trocarNome(int $userId, mixed $nome): array
@@ -109,6 +118,11 @@ final class ProfileService
         }
 
         $this->users->updateSenha($userId, password_hash($nova, PASSWORD_DEFAULT));
+
+        // Quem acabou de provar a senha atual não fica preso a um bloqueio
+        // antigo — e some o bloqueio de todos os IPs, não só deste: o dono
+        // pode ter sido trancado num aparelho que nem está com ele agora.
+        $this->tentativas?->limparConta($userId);
 
         return [];
     }
