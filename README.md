@@ -239,9 +239,34 @@ login. Não pus: consentimento se colhe uma vez, no cadastro; repetir a cada
 login é atrito sem valor probatório, e um "aceite" que a pessoa clica mil vezes
 para conseguir entrar não é inequívoco, é pedágio.
 
-**Pendência conhecida:** contas criadas ANTES desta mudança não têm registro de
-aceite, e nada hoje as faz aceitar. Para a prova ficar completa falta um
-pedido de aceite no próximo acesso de quem ainda não tem registro.
+**Quem já tinha conta também é perguntado.** O checkbox do cadastro só alcança
+quem se cadastra depois dele; quem já estava dentro passava ileso. Um guarda no
+bootstrap desvia para `/aceite` quem não tem registro — e também quem aceitou
+uma versão que já não vale, que é o que torna verdadeira a promessa da política
+de pedir o aceite de novo quando o texto muda. Subir `Termos::VERSAO` basta.
+
+O critério é igualdade, não ordem: qualquer versão diferente da que está em
+vigor volta a perguntar. Comparar "maior" entre strings de versão é
+precisamente onde esse tipo de código erra.
+
+**Discordar não pode custar os dados.** Um aviso que bloqueia tudo transforma
+"não concordo" em "perdi meus arquivos", e os direitos do art. 18 não dependem
+de concordar com coisa alguma. Então exportar, ver o perfil, excluir a conta e
+sair continuam de pé com o aceite pendente, e a própria tela aponta para eles.
+Um teste percorre essa lista e exige que cada caminho exista no roteador: uma
+entrada mal escrita não protege nada e parece que protege.
+
+A comparação de rota é exata, não "começa com" — liberar `/perfil` não pode
+abrir `/perfil/senha` junto.
+
+**A tela não desenha a navegação.** Com quase toda rota voltando para o próprio
+aviso, um menu ali seria feito de itens que não levam a lugar nenhum: parece
+saída e não é. O layout ganhou `$semNavegacao`, a mesma tela nua que o login
+usa, e as saídas que funcionam ficam no corpo da página.
+
+**O aceite antigo não é apagado quando um novo chega.** Os registros se
+acumulam, então dá para dizer a que texto a pessoa disse sim e quando. Um
+registro que fosse sobrescrito guardaria estado, não prova.
 
 ### Um passo a passo que se cala onde a tela já fala
 

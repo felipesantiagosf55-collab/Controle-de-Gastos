@@ -8,7 +8,7 @@
             <a href="/termos">Termos de Uso</a>
             <a href="/cookies">Cookies</a>
         </footer>
-<?php if (!empty($_SESSION['user_id'])): ?>
+<?php if (!empty($_SESSION['user_id']) && empty($semNavegacao)): ?>
                 </div>
             </div>
         <?php endif; ?>

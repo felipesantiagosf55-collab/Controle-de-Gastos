@@ -6,6 +6,7 @@ require dirname(__DIR__) . '/app/Core/Autoload.php';
 \App\Core\Relogio::aplicar();
 \App\Core\CabecalhosDeSeguranca::enviar();
 
+use App\Controllers\AceiteController;
 use App\Controllers\AgendaController;
 use App\Controllers\AuthController;
 use App\Controllers\CartaoController;
@@ -18,6 +19,7 @@ use App\Controllers\ImportacaoController;
 use App\Controllers\LegalController;
 use App\Controllers\ProfileController;
 use App\Controllers\RegisterController;
+use App\Core\AceitePendente;
 use App\Core\AuthMiddleware;
 use App\Core\Config;
 use App\Core\Database;
@@ -76,6 +78,7 @@ $usuarios = new PdoUserRepository($pdo);
 // Vale para tela pública também — foi numa /registrar que o nome de uma conta
 // já apagada reapareceu na barra lateral. Ver AuthMiddleware::sessaoEstaOrfa().
 AuthMiddleware::derrubarSessaoOrfa($usuarios);
+$aceites = new PdoAceiteRepository($pdo);
 $cartoes = new PdoCartaoRepository($pdo);
 $categorias = new PdoCategoryRepository($pdo);
 $lancamentos = new PdoLancamentoRepository($pdo);
@@ -92,7 +95,7 @@ $relatorios = new RelatorioService($lancamentos, $rendas);
 
 // Controllers.
 $auth = new AuthController($autenticacao);
-$registro = new RegisterController(new RegisterService($usuarios, new CategoriaSeeder($pdo), new PdoAceiteRepository($pdo)), $autenticacao);
+$registro = new RegisterController(new RegisterService($usuarios, new CategoriaSeeder($pdo), $aceites), $autenticacao);
 $perfil = new ProfileController($usuarios, new ProfileService($usuarios, $tentativasDeLogin), $autenticacao);
 $agenda = new AgendaController(new AgendaService($usuarios, $cartoes));
 $dashboard = new DashboardController(
@@ -123,6 +126,7 @@ $importar = new ImportacaoController(
 $router = new Router();
 
 $legal = new LegalController();
+$aceiteCtrl = new AceiteController($aceites, $usuarios);
 
 $router->get('/', static fn () => Response::redirect('/dashboard'));
 
@@ -130,6 +134,9 @@ $router->get('/', static fn () => Response::redirect('/dashboard'));
 $router->get('/privacidade', [$legal, 'privacidade']);
 $router->get('/termos', [$legal, 'termos']);
 $router->get('/cookies', [$legal, 'cookies']);
+
+$router->get('/aceite', [$aceiteCtrl, 'show']);
+$router->post('/aceite', [$aceiteCtrl, 'registrar']);
 
 $router->get('/login', [$auth, 'show']);
 $router->post('/login', [$auth, 'login']);
@@ -187,4 +194,9 @@ $router->get('/importar', [$importar, 'index']);
 $router->post('/importar', [$importar, 'analisar']);
 $router->post('/importar/confirmar', [$importar, 'confirmar']);
 
-$router->dispatch(Request::capture());
+// Conta criada antes de o aceite existir, ou versão dos termos que subiu?
+// Depois das rotas e com o mesmo Request do dispatch, para o caminho ser um só.
+$requisicao = Request::capture();
+AceitePendente::exigir($aceites, $requisicao);
+
+$router->dispatch($requisicao);

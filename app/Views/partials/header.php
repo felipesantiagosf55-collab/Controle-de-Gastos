@@ -25,7 +25,14 @@
         </script>
     </head>
     <body>
-<?php if (!empty($_SESSION['user_id'])): ?>
+<?php
+    /* $semNavegacao: a tela pede o layout nu, sem barra lateral nem barra de
+       baixo, mesmo com a pessoa logada. Serve ao aviso de aceite, onde quase
+       toda rota volta para o próprio aviso -- um menu cujos itens não levam a
+       lugar nenhum parece saída e não é. As saídas que funcionam ficam no
+       corpo da página. */
+?>
+<?php if (!empty($_SESSION['user_id']) && empty($semNavegacao)): ?>
         <div class="app-shell">
             <?php require __DIR__ . '/sidebar.php'; ?>
             <div class="app-content">
