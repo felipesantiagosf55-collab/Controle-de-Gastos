@@ -125,6 +125,20 @@ final class ImportacaoService
      */
     public function confirmar(int $userId, array $linhas, array $categoriaPorLinha, string $mesCompetencia): array
     {
+        // Antes de percorrer linha a linha: se o mês está fechado, TODAS caem
+        // pelo mesmo motivo. Sem este atalho sai uma mensagem de recusa por
+        // linha — numa fatura de cinquenta compras, cinquenta avisos dizendo a
+        // mesma coisa. Efeito de o mês ter passado a valer para o arquivo
+        // inteiro; linha a linha, isso quase nunca acontecia.
+        if ($this->historico->mesEstaFechado($userId, $mesCompetencia)) {
+            return [
+                'gravados' => 0,
+                'recusados' => [
+                    'o mês escolhido está fechado — reabra ele no histórico e importe de novo',
+                ],
+            ];
+        }
+
         $analisadas = $this->analisar($userId, $linhas, $mesCompetencia);
         $recusados = [];
         $aGravar = [];
@@ -189,7 +203,7 @@ final class ImportacaoService
     {
         return match ($situacao) {
             self::DUPLICADA => 'já estava lançado',
-            self::MES_FECHADO => 'o mês já foi fechado',
+            self::MES_FECHADO => 'o mês já foi fechado — dá para reabrir no histórico',
             self::CREDITO => 'é pagamento da fatura, não gasto',
             default => '',
         };

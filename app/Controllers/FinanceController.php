@@ -9,6 +9,7 @@ use App\Core\Digitado;
 use App\Core\Entrada;
 use App\Core\Flash;
 use App\Core\Request;
+use App\Core\Mes;
 use App\Core\Response;
 use App\Repositories\PdoCategoryRepository;
 use App\Repositories\PdoHistoricoRepository;
@@ -191,7 +192,66 @@ final class FinanceController
     {
         $userId = $this->autenticar();
 
-        Response::view('historico', ['historico' => $this->historico->doUsuario($userId)]);
+        Response::view('historico', [
+            'historico' => $this->historico->doUsuario($userId),
+            'csrf' => Csrf::token(),
+        ]);
+    }
+
+    /**
+     * Destranca um mês fechado para aceitar lançamento de novo.
+     *
+     * Existe por causa da fatura de cartão: a que fecha dia 05 só existe no
+     * dia 06, quando o mês que a paga já fechou sozinho. Reabrir é barato
+     * porque o histórico é um retrato calculado — fechar de novo refaz a conta
+     * inteira a partir dos lançamentos.
+     */
+    public function reabrir(Request $request): void
+    {
+        $userId = $this->iniciarEscrita($request, '/historico');
+        $mes = self::mesValido($request->input('mes'));
+
+        if ($mes === null) {
+            Flash::erro('Mês inválido.');
+            Response::redirect('/historico');
+        }
+
+        if (!$this->historico->reabrir($userId, $mes)) {
+            // Nem erro nem sucesso: ou o mês não é desta conta, ou já estava
+            // aberto. Dizer qual dos dois não ajudaria em nada.
+            Flash::erro('Esse mês não está fechado.');
+            Response::redirect('/historico');
+        }
+
+        Flash::sucesso(Mes::porExtenso($mes) . ' foi reaberto e aceita lançamento de novo.');
+        Response::redirect('/historico');
+    }
+
+    /** Fecha de novo, recalculando os totais a partir dos lançamentos. */
+    public function refechar(Request $request): void
+    {
+        $userId = $this->iniciarEscrita($request, '/historico');
+        $mes = self::mesValido($request->input('mes'));
+
+        if ($mes === null) {
+            Flash::erro('Mês inválido.');
+            Response::redirect('/historico');
+        }
+
+        $this->closing->refecharMes($userId, $mes);
+
+        Flash::sucesso(Mes::porExtenso($mes) . ' foi fechado com os valores recalculados.');
+        Response::redirect('/historico');
+    }
+
+    /** 'AAAA-MM' ou nada: o valor vai direto para uma consulta por mês. */
+    private static function mesValido(mixed $valor): ?string
+    {
+        if (!is_string($valor) || preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $valor) !== 1) {
+            return null;
+        }
+
+        return $valor;
     }
 
     // ---------------------------------------------------------------- comuns

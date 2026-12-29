@@ -45,6 +45,25 @@ final class FechamentoMensalService
         $mesAtual = new DateTimeImmutable((new DateTimeImmutable('today'))->format('Y-m') . '-01');
         $fechados = $this->mesesFechados($userId);
 
+        // Duas listas, e a diferença entre elas é toda a reabertura. O mês
+        // reaberto NÃO está fechado — então ele ganha os fixos que faltarem,
+        // como qualquer mês aberto. Mas ele TEM registro, e por isso o passo 2
+        // não o fecha de novo: alguém pediu para ele ficar aberto, e desfazer
+        // isso na próxima página seria o serviço brigando com o usuário.
+        //
+        // Honestidade sobre quem protege o quê: hoje a reabertura sobreviveria
+        // mesmo sem esta lista, porque fecharMes() é INSERT IGNORE e a linha
+        // reaberta já ocupa o UNIQUE (usuario_id, mes_referencia) — ele tenta e
+        // não faz nada. Descobri isso testando a mutação: tirar a lista não
+        // quebrou teste nenhum. Ela fica por dois motivos. Primeiro, dizer a
+        // intenção em vez de depender de um efeito colateral de outra regra:
+        // trocar aquele INSERT IGNORE por um upsert, que é uma melhoria
+        // plausível para "recalcular ao fechar", destrancaria o mês reaberto
+        // sem que ninguém percebesse. Segundo, sem ela o serviço refaz aquela
+        // consulta de totais para cada mês reaberto em TODA requisição, para
+        // jogar o resultado fora.
+        $comRegistro = array_merge($fechados, $this->mesesReabertos($userId));
+
         // 1) Completa os lançamentos fixos de cada mês ainda em aberto.
         $mes = $inicio;
         for ($i = 0; $i < self::MAXIMO_DE_MESES && $mes <= $mesAtual; $i++) {
@@ -57,7 +76,7 @@ final class FechamentoMensalService
         // 2) Só depois fecha os meses vencidos, agora com os fixos no lugar.
         $mes = $inicio;
         for ($i = 0; $i < self::MAXIMO_DE_MESES && $mes < $mesAtual; $i++) {
-            if (!in_array($mes->format('Y-m'), $fechados, true)) {
+            if (!in_array($mes->format('Y-m'), $comRegistro, true)) {
                 $this->fecharMes($userId, $mes);
             }
             $mes = $mes->modify('+1 month');
@@ -82,10 +101,59 @@ final class FechamentoMensalService
         return is_string($mes) && $mes !== '' ? $mes : null;
     }
 
-    /** @return list<string> */
+    /**
+     * Fecha um mês agora, a pedido, recalculando tudo.
+     *
+     * Apaga o retrato velho antes de tirar o novo: fecharMes() é INSERT
+     * IGNORE, então com a linha antiga de pé ele não faria nada e o mês
+     * continuaria com os números de antes da reabertura.
+     *
+     * Em transação porque entre apagar e inserir o mês fica sem registro — e
+     * é justamente aí que ele estaria de novo ao alcance do fechamento
+     * automático de outra requisição.
+     */
+    public function refecharMes(int $userId, string $mes): void
+    {
+        $this->pdo->beginTransaction();
+
+        try {
+            $apaga = $this->pdo->prepare(
+                'DELETE FROM historico_mensal WHERE usuario_id = ? AND mes_referencia = ?'
+            );
+            $apaga->execute([$userId, $mes]);
+
+            $this->fecharMes($userId, new DateTimeImmutable($mes . '-01'));
+            $this->pdo->commit();
+        } catch (\Throwable $erro) {
+            $this->pdo->rollBack();
+
+            throw $erro;
+        }
+    }
+
+    /**
+     * Meses com retrato VALENDO. O reaberto não entra: ele não está fechado.
+     *
+     * @return list<string>
+     */
     private function mesesFechados(int $userId): array
     {
-        $statement = $this->pdo->prepare('SELECT mes_referencia FROM historico_mensal WHERE usuario_id = ?');
+        $statement = $this->pdo->prepare(
+            'SELECT mes_referencia FROM historico_mensal
+              WHERE usuario_id = ? AND reaberto_em IS NULL'
+        );
+        $statement->execute([$userId]);
+
+        return array_values(array_map('strval', $statement->fetchAll(PDO::FETCH_COLUMN)));
+    }
+
+    /** @return list<string> */
+    private function mesesReabertos(int $userId): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT mes_referencia FROM historico_mensal
+              WHERE usuario_id = ? AND reaberto_em IS NOT NULL'
+        );
         $statement->execute([$userId]);
 
         return array_values(array_map('strval', $statement->fetchAll(PDO::FETCH_COLUMN)));

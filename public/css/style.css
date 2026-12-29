@@ -1752,6 +1752,19 @@ button.destrutivo:hover {
     gap: 0.5rem;
 }
 
+/* No histórico o botão de ação tem rótulo longo ("Fechar de novo") e a tabela
+   já rolava de lado antes de ele existir. Medido num telefone de 320px: a
+   tabela rolava 329px; a coluna nova levou para 489px, e 160px só para um
+   botão é caro. Deixando o rótulo quebrar em duas linhas, cai para 440px —
+   recupera um terço sem trocar a palavra por uma abreviação pior.
+   O alvo continua acima dos 44px de altura: ele fica MAIS alto ao quebrar. */
+@media (max-width: 36rem) {
+    .tabela-wrapper td.acoes button {
+        max-width: 5.5rem;
+        white-space: normal;
+    }
+}
+
 @media (max-width: 36rem) {
     /* Em tela estreita o campo e o botão lado a lado deixam os dois pequenos
        demais para acertar com o dedo. */

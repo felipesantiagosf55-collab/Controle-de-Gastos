@@ -157,6 +157,8 @@ $router->post('/renda/{id}/editar', [$financas, 'updateIncome']);
 $router->post('/renda/{id}/excluir', [$financas, 'deleteIncome']);
 
 $router->get('/historico', [$financas, 'history']);
+$router->post('/historico/reabrir', [$financas, 'reabrir']);
+$router->post('/historico/refechar', [$financas, 'refechar']);
 $router->get('/categorias', [$categoriasCtrl, 'index']);
 $router->post('/categorias', [$categoriasCtrl, 'store']);
 $router->post('/categorias/{id}/editar', [$categoriasCtrl, 'update']);

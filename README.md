@@ -168,6 +168,70 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Reabrir um mês que já fechou
+
+O fechamento é automático: todo mês anterior ao corrente fecha sozinho na
+primeira visita. Isso virou parede para a fatura de cartão — a que fecha dia 05
+só existe no dia 06, quando o mês que a paga já está trancado.
+
+Agora o histórico tem **Reabrir** e **Fechar de novo**. O fluxo inteiro:
+
+```
+dezembro fecha sozinho  →  Reabrir  →  importar a fatura  →  Fechar de novo
+                                                             (totais refeitos)
+```
+
+Reabrir é barato porque `historico_mensal` é um **retrato calculado**: fixos,
+variáveis, renda, saldo e status saem todos de `lancamentos` e `rendas`. Fechar
+de novo refaz a conta do zero, então nada se perde no caminho. Enquanto o mês
+está reaberto a tela **não mostra os totais guardados** — eles são de antes e
+vão mudar; exibi-los seria mostrar número que já se sabe que não vale.
+
+#### Por que uma marca na linha, e não apagar a linha
+
+O primeiro desenho era apagar o registro: sem linha, mês aberto. Só que o
+fechamento automático fecha todo mês vencido **sem registro** — a reabertura
+duraria até a próxima página carregar. Com a linha de pé e `reaberto_em`
+preenchido, o serviço sabe que a abertura foi pedida por alguém e não a desfaz
+pelas costas.
+
+Isso divide o serviço em duas listas, e a diferença entre elas é toda a
+reabertura: o mês reaberto **não está fechado** (ganha as despesas fixas que
+faltarem, como qualquer mês aberto), mas **tem registro** (o passo que fecha os
+vencidos pula ele).
+
+#### O que a mutação revelou
+
+Removi a trava e **nenhum teste quebrou**. O que segurava a reabertura não era
+ela — era o `INSERT IGNORE` do fechamento batendo no `UNIQUE (usuario_id,
+mes_referencia)`: o serviço tentava fechar e não acontecia nada. Dois
+mecanismos, um deles acidental.
+
+A trava ficou, por dois motivos: declarar a intenção em vez de depender do
+efeito colateral de outra regra (trocar aquele `INSERT IGNORE` por um upsert,
+melhoria plausível para "recalcular ao fechar", destrancaria o mês reaberto sem
+ninguém perceber), e não refazer a consulta de totais de cada mês reaberto em
+toda requisição para jogar o resultado fora.
+
+E entrou um teste para o mecanismo que estava descoberto: o fechamento
+automático **não sobrescreve** um retrato que já existe. Removendo os dois ao
+mesmo tempo, o teste falha — que é o comportamento que importa.
+
+#### Um efeito colateral do commit anterior, corrigido aqui
+
+Com o mês valendo para o arquivo inteiro, um mês fechado recusava **uma
+mensagem por linha** — numa fatura de cinquenta compras, cinquenta avisos
+dizendo a mesma coisa. Agora a verificação acontece antes do laço e sai um
+aviso só, apontando o caminho: reabra no histórico.
+
+#### Medição no celular
+
+A coluna de ações é a quinta da tabela, que já rolava de lado antes dela. Num
+telefone de 320px: a tabela rolava 329px, a coluna levou para 489px — 160px só
+para um botão. Deixando o rótulo quebrar em duas linhas abaixo de 36rem, cai
+para **440px**, e o alvo de toque fica mais alto em vez de mais baixo (63×62,
+contra os 44 mínimos). No desktop nada muda: 113×44 numa linha, sem rolagem.
+
 ### A fatura conta num mês só, e o dia da compra não se perde
 
 Dois cartões com regras diferentes mostraram que `lancamentos` tinha **uma data

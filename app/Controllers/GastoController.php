@@ -135,7 +135,8 @@ final class GastoController
         if ($data === null) {
             $erros[] = 'Informe uma data válida.';
         } elseif ($this->historico->mesEstaFechado($userId, substr($data, 0, 7))) {
-            $erros[] = 'O mês ' . substr($data, 0, 7) . ' já foi fechado no histórico e não aceita alterações.';
+            $erros[] = 'O mês ' . \App\Core\Mes::porExtenso(substr($data, 0, 7))
+                . ' já foi fechado. Reabra ele no histórico para lançar nele.';
         }
 
         if ($erros !== []) {

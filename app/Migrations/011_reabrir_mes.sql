@@ -1,0 +1,19 @@
+-- Reabrir um mês já fechado.
+--
+-- O fechamento é automático: todo mês anterior ao corrente fecha sozinho na
+-- primeira visita. Isso virou parede para quem importa fatura de cartão: a que
+-- fecha dia 05 só existe no dia 06, quando o mês que a paga já está trancado.
+--
+-- Reabrir é seguro porque historico_mensal é um RETRATO CALCULADO: fixos,
+-- variáveis, renda, saldo e status saem todos de lancamentos e rendas. Fechar
+-- de novo recalcula tudo do zero, então nada se perde ao reabrir.
+--
+-- Por que uma marca na linha, e não apagar a linha: o fechamento automático
+-- fecha todo mês vencido que não tenha registro. Apagando, a reabertura durava
+-- até a próxima página carregar. Com a linha de pé e esta marca, o serviço sabe
+-- que a abertura foi pedida por alguém e não a desfaz pelas costas.
+--
+-- NULL é o normal: mês fechado. Com data preenchida, o mês aceita alteração de
+-- novo e os totais guardados estão velhos -- por isso a tela não os mostra
+-- enquanto ele está reaberto, em vez de exibir número que não vale mais.
+ALTER TABLE historico_mensal ADD COLUMN reaberto_em DATETIME NULL AFTER fechado_em;
