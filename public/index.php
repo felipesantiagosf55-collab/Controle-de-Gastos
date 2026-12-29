@@ -17,6 +17,7 @@ use App\Controllers\GastoController;
 use App\Controllers\ImportacaoController;
 use App\Controllers\ProfileController;
 use App\Controllers\RegisterController;
+use App\Core\AuthMiddleware;
 use App\Core\Config;
 use App\Core\Database;
 use App\Core\ErrorHandler;
@@ -68,6 +69,11 @@ $pdo = Database::connection();
 
 // Repositórios: um por tabela, sem regra de negócio dentro.
 $usuarios = new PdoUserRepository($pdo);
+
+// Antes de qualquer rota: a sessão ainda corresponde a uma conta que existe?
+// Vale para tela pública também — foi numa /registrar que o nome de uma conta
+// já apagada reapareceu na barra lateral. Ver AuthMiddleware::sessaoEstaOrfa().
+AuthMiddleware::derrubarSessaoOrfa($usuarios);
 $cartoes = new PdoCartaoRepository($pdo);
 $categorias = new PdoCategoryRepository($pdo);
 $lancamentos = new PdoLancamentoRepository($pdo);

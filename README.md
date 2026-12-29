@@ -168,6 +168,52 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### A sessão não sobrevive mais à conta
+
+Apagar a linha em `usuarios` não apagava sessão nenhuma. Quem estava dentro
+continuava navegando com um id que já não existia: as telas vinham vazias, e a
+barra lateral mostrava o nome de uma conta que já era — foi assim que isto
+apareceu, numa tela pública de `/registrar`, muito depois de a conta ter sido
+apagada.
+
+Excluir a conta pela própria tela sempre encerrou a sessão daquele aparelho
+(`ProfileController::excluir()` chama `logout()` e ainda abre uma sessão nova e
+anônima só para carregar a despedida). O buraco era a conta sumir **por fora**:
+apagada direto no banco, ou excluída num aparelho enquanto outro seguia logado.
+
+Agora `AuthMiddleware::derrubarSessaoOrfa()` roda uma vez por requisição, no
+`public/index.php`, antes de qualquer rota. Fica ali, e não dentro de
+`require()`, justamente porque a sessão velha também aparecia em tela pública —
+`require()` nem é chamado nelas.
+
+| requisição com sessão órfã | resultado |
+|---|---|
+| rota protegida (`/dashboard`) | vai para `/login` com "Esta conta não existe mais. A sessão foi encerrada." |
+| a requisição seguinte | `/login`, sem repetir o aviso (o flash é de uso único) |
+| tela pública (`/registrar`) | abre normalmente, **sem** o nome da conta apagada |
+| exclusão pela própria tela | segue dando "Sua conta foi excluída…", nunca o aviso de órfã |
+
+#### Por que conferir no banco, e não só confiar no cookie
+
+Custa um `SELECT` por chave primária em cada requisição que tenha sessão — sem
+sessão nem se consulta. O que isso compra, além de não mostrar nome de conta
+morta:
+
+O id vem de `AUTO_INCREMENT`, que não reaproveita número **em operação
+normal** — e "em operação normal" é uma garantia fraca para se apoiar. Num banco
+restaurado de backup, ou recriado do zero pelas migrações, o id de uma conta
+apagada pode voltar a existir pertencendo a outra pessoa; um cookie antigo
+passaria a abrir a conta errada. Conferir que a conta existe tira essa suposição
+do caminho.
+
+#### Valor estranho na sessão também derruba
+
+`require()` só olhava `empty($_SESSION['user_id'])`. A string `"abc"` não é
+vazia, então passava pela porta — e os controllers faziam `(int) "abc"`, que é
+`0`, e consultavam a conta 0. Um `user_id` presente que não vira inteiro positivo
+passa a contar como órfão e derruba a sessão: é estado quebrado, e navegar com
+ele é pior que recomeçar.
+
 ### Errar a senha não entrega quem tem conta
 
 Três buracos pequenos do login, que só juntos ficavam claros.
