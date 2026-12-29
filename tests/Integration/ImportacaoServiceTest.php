@@ -19,6 +19,9 @@ final class ImportacaoServiceTest extends TestCase
     private PDO $pdo;
     private ImportacaoService $importacao;
 
+    /** Mês escolhido na tela. Quase todo teste aqui só precisa de um. */
+    private const MES = '2026-12';
+
     private const MINHA_CATEGORIA = 10;
     private const CATEGORIA_FIXA = 11;
     private const CATEGORIA_ALHEIA = 20;
@@ -54,6 +57,34 @@ final class ImportacaoServiceTest extends TestCase
         return ['data' => $data, 'descricao' => $descricao, 'valor' => $valor, 'credito' => $credito];
     }
 
+    /**
+     * query() devolve false quando a consulta falha, e aí o erro que aparece é
+     * "call on false" numa linha qualquer. Falhando aqui, o teste diz QUAL
+     * consulta quebrou.
+     */
+    private function consultar(string $sql): \PDOStatement
+    {
+        $statement = $this->pdo->query($sql);
+
+        if ($statement === false) {
+            self::fail('a consulta falhou: ' . $sql);
+        }
+
+        return $statement;
+    }
+
+    /** @return array<string, mixed> */
+    private function umaLinha(string $sql): array
+    {
+        $linha = $this->consultar($sql)->fetch(PDO::FETCH_ASSOC);
+
+        if (!is_array($linha)) {
+            self::fail('a consulta não devolveu nenhuma linha: ' . $sql);
+        }
+
+        return $linha;
+    }
+
     private function contarGastos(int $usuarioId = 1): int
     {
         $statement = $this->pdo->prepare('SELECT COUNT(*) FROM lancamentos WHERE usuario_id = ?');
@@ -64,7 +95,7 @@ final class ImportacaoServiceTest extends TestCase
 
     public function testLinhaInediaEhMarcadaComoNova(): void
     {
-        $analisadas = $this->importacao->analisar(1, [$this->linha('2026-12-22', 'Posto Wenceslau', 50.08)]);
+        $analisadas = $this->importacao->analisar(1, [$this->linha('2026-12-22', 'Posto Wenceslau', 50.08)], self::MES);
 
         self::assertSame(ImportacaoService::NOVA, $analisadas[0]['situacao']);
     }
@@ -74,8 +105,8 @@ final class ImportacaoServiceTest extends TestCase
     {
         $linhas = [$this->linha('2026-12-22', 'Posto Wenceslau', 50.08)];
 
-        $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA]);
-        $segunda = $this->importacao->analisar(1, $linhas);
+        $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA], self::MES);
+        $segunda = $this->importacao->analisar(1, $linhas, self::MES);
 
         self::assertSame(ImportacaoService::DUPLICADA, $segunda[0]['situacao']);
         self::assertSame(1, $this->contarGastos(), 'a primeira importação gravou uma só');
@@ -86,7 +117,7 @@ final class ImportacaoServiceTest extends TestCase
         $this->pdo->exec("INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia)
                           VALUES (2, 20, 'Posto Wenceslau', 50.08, 'gasto', '2026-12-22')");
 
-        $analisadas = $this->importacao->analisar(1, [$this->linha('2026-12-22', 'Posto Wenceslau', 50.08)]);
+        $analisadas = $this->importacao->analisar(1, [$this->linha('2026-12-22', 'Posto Wenceslau', 50.08)], self::MES);
 
         self::assertSame(ImportacaoService::NOVA, $analisadas[0]['situacao'], 'o gasto do vizinho não é meu duplicado');
     }
@@ -96,28 +127,43 @@ final class ImportacaoServiceTest extends TestCase
     {
         $linhas = [$this->linha('2026-12-22', 'Notebook', 1008.23)];
 
-        $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA]);
+        $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA], self::MES);
 
-        self::assertSame(ImportacaoService::DUPLICADA, $this->importacao->analisar(1, $linhas)[0]['situacao']);
+        self::assertSame(ImportacaoService::DUPLICADA, $this->importacao->analisar(1, $linhas, self::MES)[0]['situacao']);
     }
 
-    public function testMesFechadoNaoAceitaImportacao(): void
+    /**
+     * Quem manda agora é o mês ESCOLHIDO, não a data de cada compra.
+     *
+     * A versão anterior deste teste afirmava o contrário: a linha de novembro
+     * era recusada e a de dezembro passava, no mesmo arquivo. Isso deixou de
+     * ser verdade de propósito — a fatura vai inteira para um mês só, então
+     * ou ele aceita todas ou nenhuma.
+     */
+    public function testOMesFechadoQueImportaEhODeCompetencia(): void
     {
         $this->pdo->exec("INSERT INTO historico_mensal (usuario_id, mes_referencia, total_gastos, renda_no_mes, saldo, status)
                           VALUES (1, '2026-11', 0, 3000, 3000, 'positivo')");
 
-        $analisadas = $this->importacao->analisar(1, [
+        $linhas = [
             $this->linha('2026-11-15', 'De novembro', 10.0),
             $this->linha('2026-12-15', 'De dezembro', 10.0),
-        ]);
+        ];
 
-        self::assertSame(ImportacaoService::MES_FECHADO, $analisadas[0]['situacao']);
-        self::assertSame(ImportacaoService::NOVA, $analisadas[1]['situacao']);
+        // Novembro está fechado: recusa as duas, inclusive a compra de dezembro.
+        foreach ($this->importacao->analisar(1, $linhas, '2026-11') as $linha) {
+            self::assertSame(ImportacaoService::MES_FECHADO, $linha['situacao']);
+        }
+
+        // Dezembro está aberto: aceita as duas, inclusive a compra de novembro.
+        foreach ($this->importacao->analisar(1, $linhas, '2026-12') as $linha) {
+            self::assertSame(ImportacaoService::NOVA, $linha['situacao']);
+        }
     }
 
     public function testPagamentoDaFaturaNaoEntraComoGasto(): void
     {
-        $analisadas = $this->importacao->analisar(1, [$this->linha('2026-12-16', 'Pagamento recebido', 340.34, true)]);
+        $analisadas = $this->importacao->analisar(1, [$this->linha('2026-12-16', 'Pagamento recebido', 340.34, true)], self::MES);
 
         self::assertSame(ImportacaoService::CREDITO, $analisadas[0]['situacao']);
     }
@@ -127,7 +173,7 @@ final class ImportacaoServiceTest extends TestCase
     {
         $linhas = [$this->linha('2026-12-16', 'Pagamento recebido', 340.34, true)];
 
-        $resultado = $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA]);
+        $resultado = $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA], self::MES);
 
         self::assertSame(0, $resultado['gravados']);
         self::assertSame(0, $this->contarGastos());
@@ -142,7 +188,7 @@ final class ImportacaoServiceTest extends TestCase
             $this->linha('2026-12-22', 'Terceira', 30.0),
         ];
 
-        $resultado = $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA, 2 => self::MINHA_CATEGORIA]);
+        $resultado = $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA, 2 => self::MINHA_CATEGORIA], self::MES);
 
         self::assertSame(2, $resultado['gravados']);
         $consulta = $this->pdo->prepare('SELECT descricao FROM lancamentos ORDER BY descricao');
@@ -159,7 +205,7 @@ final class ImportacaoServiceTest extends TestCase
         ];
 
         try {
-            $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA, 1 => self::CATEGORIA_ALHEIA]);
+            $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA, 1 => self::CATEGORIA_ALHEIA], self::MES);
             self::fail('deveria ter recusado a categoria de outro usuário');
         } catch (\RuntimeException) {
             // esperado
@@ -174,7 +220,7 @@ final class ImportacaoServiceTest extends TestCase
     {
         $this->expectException(\RuntimeException::class);
 
-        $this->importacao->confirmar(1, [$this->linha('2026-12-22', 'X', 10.0)], [0 => self::CATEGORIA_FIXA]);
+        $this->importacao->confirmar(1, [$this->linha('2026-12-22', 'X', 10.0)], [0 => self::CATEGORIA_FIXA], self::MES);
     }
 
     public function testIndiceInexistenteNoFormularioEhIgnorado(): void
@@ -182,13 +228,121 @@ final class ImportacaoServiceTest extends TestCase
         $resultado = $this->importacao->confirmar(1, [$this->linha('2026-12-22', 'Só esta', 10.0)], [
             0 => self::MINHA_CATEGORIA,
             99 => self::MINHA_CATEGORIA,
-        ]);
+        ], self::MES);
 
         self::assertSame(1, $resultado['gravados']);
     }
 
     public function testArquivoSemLinhasNaoQuebra(): void
     {
-        self::assertSame([], $this->importacao->analisar(1, []));
+        self::assertSame([], $this->importacao->analisar(1, [], self::MES));
+    }
+
+    /**
+     * O caso que motivou tudo isto: fatura que fecha dia 05.
+     *
+     * Ela traz compras de dezembro E de janeiro, e é paga com o salário de
+     * dezembro. Antes, cada compra entrava com a data dela e a mesma fatura
+     * caía rachada em dois meses — nenhum dos dois batia com o que saiu do
+     * bolso. Agora as duas contam em dezembro, e o dia de cada uma não se
+     * perde: fica em data_compra.
+     */
+    public function testAFaturaInteiraContaNoMesEscolhidoSemPerderODiaDaCompra(): void
+    {
+        $this->importacao->confirmar(1, [
+            $this->linha('2026-12-20', 'Compra de dezembro', 80.0),
+            $this->linha('2027-01-03', 'Compra de janeiro', 20.0),
+        ], [0 => self::MINHA_CATEGORIA, 1 => self::MINHA_CATEGORIA], '2026-12');
+
+        $linhas = $this->consultar(
+            'SELECT descricao, data_competencia, data_compra FROM lancamentos ORDER BY data_compra'
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        self::assertSame('2026-12-01', $linhas[0]['data_competencia']);
+        self::assertSame('2026-12-01', $linhas[1]['data_competencia'], 'as duas pesam em dezembro');
+        self::assertSame('2026-12-20', $linhas[0]['data_compra']);
+        self::assertSame('2027-01-03', $linhas[1]['data_compra'], 'o dia real continua lá');
+    }
+
+    /**
+     * Dois cafés iguais em dias diferentes são dois gastos, não um repetido.
+     *
+     * Este é o preço de escolher o mês: toda linha da fatura passa a dividir a
+     * mesma competência. Se a chave de duplicata usasse a competência, como
+     * usava antes, estas duas viravam a mesma coisa e uma sumia calada.
+     */
+    public function testComprasIguaisEmDiasDiferentesNaoSaoDuplicata(): void
+    {
+        $linhas = [
+            $this->linha('2026-12-10', 'Café', 7.5),
+            $this->linha('2026-12-17', 'Café', 7.5),
+        ];
+
+        $resultado = $this->importacao->confirmar(
+            1, $linhas, [0 => self::MINHA_CATEGORIA, 1 => self::MINHA_CATEGORIA], self::MES
+        );
+
+        self::assertSame(2, $resultado['gravados']);
+        self::assertSame(2, $this->contarGastos());
+    }
+
+    /** Reenviar o arquivo apontando outro mês ainda é o mesmo gasto. */
+    public function testDuplicataEhVistaMesmoTrocandoOMesDeCompetencia(): void
+    {
+        $linhas = [$this->linha('2026-12-22', 'Posto Wenceslau', 50.08)];
+
+        $this->importacao->confirmar(1, $linhas, [0 => self::MINHA_CATEGORIA], '2026-12');
+        $segunda = $this->importacao->analisar(1, $linhas, '2027-01');
+
+        self::assertSame(ImportacaoService::DUPLICADA, $segunda[0]['situacao']);
+    }
+
+    /** O gasto digitado à mão (data_compra NULL) também conta como já lançado. */
+    public function testOQueFoiDigitadoAMaoEhReconhecidoPelaImportacao(): void
+    {
+        $this->pdo->exec("INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia)
+                          VALUES (1, 10, 'Padaria', 12.40, 'gasto', '2026-12-09')");
+
+        $analisadas = $this->importacao->analisar(
+            1, [$this->linha('2026-12-09', 'Padaria', 12.40)], self::MES
+        );
+
+        self::assertSame(ImportacaoService::DUPLICADA, $analisadas[0]['situacao']);
+    }
+
+    /**
+     * Corrigir o dia de uma compra importada não pode mudar o mês dela.
+     *
+     * Senão arrumar um dia mexeria calado no total de dezembro.
+     */
+    public function testEditarUmaCompraImportadaMexeNoDiaENaoNoMes(): void
+    {
+        $this->importacao->confirmar(
+            1, [$this->linha('2026-12-20', 'Mercado', 80.0)], [0 => self::MINHA_CATEGORIA], '2026-12'
+        );
+
+        $id = (int) $this->consultar('SELECT id FROM lancamentos')->fetchColumn();
+        (new PdoLancamentoRepository($this->pdo))
+            ->atualizarGasto(1, $id, self::MINHA_CATEGORIA, 'Mercado', 80.0, '2026-12-21');
+
+        $linha = $this->umaLinha('SELECT data_competencia, data_compra FROM lancamentos');
+
+        self::assertSame('2026-12-21', $linha['data_compra'], 'o dia corrigido');
+        self::assertSame('2026-12-01', $linha['data_competencia'], 'o mês ficou onde estava');
+    }
+
+    /** No lançamento comum a data editada é a competência, como sempre foi. */
+    public function testEditarUmGastoDigitadoAMaoMudaAData(): void
+    {
+        $this->pdo->exec("INSERT INTO lancamentos (id, usuario_id, categoria_id, descricao, valor, tipo, data_competencia)
+                          VALUES (500, 1, 10, 'Padaria', 12.40, 'gasto', '2026-12-09')");
+
+        (new PdoLancamentoRepository($this->pdo))
+            ->atualizarGasto(1, 500, self::MINHA_CATEGORIA, 'Padaria', 12.40, '2026-12-11');
+
+        $linha = $this->umaLinha('SELECT data_competencia, data_compra FROM lancamentos');
+
+        self::assertSame('2026-12-11', $linha['data_competencia']);
+        self::assertNull($linha['data_compra'], 'não vira linha de fatura por ter sido editada');
     }
 }

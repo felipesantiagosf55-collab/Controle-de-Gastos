@@ -104,11 +104,15 @@ final class ImportacaoController
 
         $_SESSION[self::CHAVE_NA_SESSAO] = $lido['linhas'];
 
+        $mes = ImportacaoService::mesSugerido($lido['linhas']);
+
         Response::view('importar', [
             'csrf' => Csrf::token(),
             'cartoes' => $this->cartoes->doUsuario($userId, false),
             'categorias' => $this->categorias->doUsuario($userId, 'variavel'),
-            'linhas' => $this->importacao->analisar($userId, $lido['linhas']),
+            'mesEscolhido' => $mes,
+            'mesesPossiveis' => self::mesesPossiveis($lido['linhas']),
+            'linhas' => $this->importacao->analisar($userId, $lido['linhas'], $mes),
             'problemas' => $lido['problemas'],
             'conferencia' => $conferencia,
             'vindoDePdf' => $ehPdf,
@@ -147,8 +151,11 @@ final class ImportacaoController
             $this->falhar('Escolha uma categoria para os lançamentos marcados.');
         }
 
+        $mes = self::mesValido($request->input('mes_competencia'))
+            ?? ImportacaoService::mesSugerido($linhas);
+
         try {
-            $resultado = $this->importacao->confirmar($userId, $linhas, $categoriaPorLinha);
+            $resultado = $this->importacao->confirmar($userId, $linhas, $categoriaPorLinha, $mes);
         } catch (\RuntimeException $erro) {
             // Transação revertida: nada entrou. Dizer isso evita o usuário
             // reimportar achando que entrou pela metade.
@@ -189,5 +196,53 @@ final class ImportacaoController
         }
 
         return (int) $_SESSION['user_id'];
+    }
+
+    /**
+     * Meses que a pessoa pode escolher para o arquivo.
+     *
+     * A faixa sai do próprio arquivo — um mês antes da primeira compra até um
+     * depois da última — e vai pelo menos até o mês corrente. É o bastante
+     * para qualquer fatura: a que fecha em 05/01 precisa de dezembro, que é o
+     * mês da maioria das compras, e de janeiro, que é quando ela fechou.
+     *
+     * Lista fechada, e não um campo livre: o mês vai direto para uma consulta
+     * de competência, então é melhor ele só poder ser um dos que oferecemos.
+     *
+     * @param list<array{data: string, descricao: string, valor: float, credito: bool}> $linhas
+     * @return list<string> meses 'AAAA-MM', do mais recente para o mais antigo
+     */
+    public static function mesesPossiveis(array $linhas): array
+    {
+        $datas = array_column($linhas, 'data');
+        $hoje = date('Y-m');
+
+        $primeiro = $datas === [] ? $hoje : substr((string) min($datas), 0, 7);
+        $ultimo = $datas === [] ? $hoje : substr((string) max($datas), 0, 7);
+
+        $inicio = new \DateTimeImmutable($primeiro . '-01');
+        $inicio = $inicio->modify('-1 month');
+
+        $fim = new \DateTimeImmutable(max($ultimo, $hoje) . '-01');
+        $fim = $fim->modify('+1 month');
+
+        $meses = [];
+        // Trava de sanidade: arquivo com data maluca não vira lista infinita.
+        for ($i = 0; $i < 36 && $inicio <= $fim; $i++) {
+            $meses[] = $inicio->format('Y-m');
+            $inicio = $inicio->modify('+1 month');
+        }
+
+        return array_reverse($meses);
+    }
+
+    /** 'AAAA-MM' ou nada. Qualquer outra coisa vira null e cai no sugerido. */
+    private static function mesValido(mixed $valor): ?string
+    {
+        if (!is_string($valor) || preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $valor) !== 1) {
+            return null;
+        }
+
+        return $valor;
     }
 }

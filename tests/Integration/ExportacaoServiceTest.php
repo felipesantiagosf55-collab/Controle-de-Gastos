@@ -135,4 +135,55 @@ final class ExportacaoServiceTest extends TestCase
         self::assertStringContainsString("'=HYPERLINK", $conteudo);
         self::assertStringNotContainsString('";"=HYPERLINK', $conteudo);
     }
+
+    /**
+     * O arquivo exportado volta pelo /importar.
+     *
+     * É uma promessa escrita em comentário no ExportacaoService ("Data",
+     * "Descrição" e "Valor" são nomes que o ExtratoCsv reconhece) e que não
+     * tinha teste. Acrescentei "Mês de competência" ao cabeçalho, então é
+     * exatamente a hora de prender isso: o ExtratoCsv acha coluna pelo nome,
+     * mas uma coluna nova no lugar errado ainda assim poderia confundi-lo.
+     */
+    public function testOArquivoExportadoVoltaPelaImportacao(): void
+    {
+        $arquivo = $this->exportacao->lancamentosEmCsv(1);
+        $lido = \App\Core\ExtratoCsv::ler($arquivo['conteudo']);
+
+        self::assertSame([], $lido['problemas'], 'o próprio arquivo do site não pode dar problema ao voltar');
+        self::assertCount($arquivo['linhas'], $lido['linhas']);
+
+        $datas = array_column($lido['linhas'], 'data');
+        self::assertContains('2026-12-05', $datas);
+        self::assertContains('2025-07-20', $datas);
+    }
+
+    /**
+     * Numa linha vinda de fatura, "Data" é o dia da compra e a competência vai
+     * na coluna ao lado — senão o arquivo teria uma data de janeiro dentro do
+     * período de dezembro sem nada explicando por quê.
+     */
+    public function testAsDuasDatasAparecemSeparadasNoArquivo(): void
+    {
+        $this->pdo->exec("INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia, data_compra)
+                          VALUES (1, 10, 'COMPRA DE JANEIRO', 98.10, 'gasto', '2026-12-01', '2027-01-02')");
+
+        $conteudo = $this->exportacao->lancamentosEmCsv(1)['conteudo'];
+        $linhas = array_values(array_filter(
+            explode("\n", $conteudo),
+            static fn (string $l): bool => str_contains($l, 'COMPRA DE JANEIRO')
+        ));
+
+        self::assertCount(1, $linhas);
+        self::assertStringContainsString('02/01/2027', $linhas[0], 'o dia da compra');
+        self::assertStringContainsString('01/12/2026', $linhas[0], 'o mês em que ela conta');
+    }
+
+    public function testOCabecalhoTemAColunaDeCompetencia(): void
+    {
+        $primeiraLinha = strtok($this->exportacao->lancamentosEmCsv(1)['conteudo'], "\n");
+
+        self::assertIsString($primeiraLinha);
+        self::assertStringContainsString('Mês de competência', $primeiraLinha);
+    }
 }

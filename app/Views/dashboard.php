@@ -47,15 +47,9 @@ $totalVariaveis = array_sum(array_map(static fn (array $g): float => (float) $g[
 $totalGasto = $totalFixos + $totalVariaveis;
 $saldo = $rendaAtual - $totalGasto;
 
-$nomesDosMeses = [1 => 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-                  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-
 // Função, e não uma variável só: as setas precisam dizer para onde levam,
 // e "Ver novembro de 2026" é melhor rótulo que "anterior".
-$porExtenso = static function (string $aaaamm) use ($nomesDosMeses): string {
-    [$ano, $numero] = array_pad(explode('-', $aaaamm), 2, '01');
-    return ($nomesDosMeses[(int) $numero] ?? $aaaamm) . ' de ' . $ano;
-};
+$porExtenso = static fn (string $aaaamm): string => \App\Core\Mes::porExtenso($aaaamm);
 $mesPorExtenso = $porExtenso($mes);
 
 /** Tabela de gastos, reaproveitada para fixos e variáveis. */
@@ -250,7 +244,7 @@ $tabela = static function (string $titulo, array $linhas, float $total, bool $ed
                         <?php foreach ($evolucao as $ponto): ?>
                             <tr>
                                 <?php [$a, $m] = array_pad(explode('-', $ponto['mes']), 2, '01'); ?>
-                                <td><?= $e(($nomesDosMeses[(int) $m] ?? $ponto['mes']) . '/' . $a) ?></td>
+                                <td><?= $e(\App\Core\Mes::nome((int) $m) . '/' . $a) ?></td>
                                 <td><?= $e($moeda($ponto['renda'])) ?></td>
                                 <td><?= $e($moeda($ponto['gastos'])) ?></td>
                                 <td><?= $e($moeda($ponto['renda'] - $ponto['gastos'])) ?></td>

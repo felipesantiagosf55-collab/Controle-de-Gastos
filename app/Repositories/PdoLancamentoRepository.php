@@ -18,7 +18,14 @@ final class PdoLancamentoRepository
     public function doMes(int $userId, string $mes): array
     {
         $statement = $this->pdo->prepare(
-            "SELECT l.id, l.descricao, l.data_competencia AS data, l.valor,
+            // COALESCE: a lista mostra o dia em que a compra aconteceu. Numa
+            // fatura importada esse dia pode ser de outro mês que não o da
+            // página — e está certo: "comprei em 03/01, conta em dezembro".
+            // data_compra vai junto, crua, porque quem edita precisa saber
+            // qual das duas datas está mexendo.
+            "SELECT l.id, l.descricao,
+                    COALESCE(l.data_compra, l.data_competencia) AS data,
+                    l.data_compra, l.data_competencia, l.valor,
                     l.despesa_fixa_id, l.categoria_id,
                     c.nome AS categoria, c.tipo AS categoria_tipo, c.cor AS categoria_cor
                FROM lancamentos l
@@ -46,7 +53,14 @@ final class PdoLancamentoRepository
      */
     public function paraExportar(int $userId, ?string $de = null, ?string $ate = null): array
     {
-        $sql = "SELECT l.data_competencia AS data, l.tipo, c.nome AS categoria,
+        // Duas datas: "data" é o dia da compra, que é o que uma pessoa procura
+        // numa planilha, e mes_competencia diz em que mês aquilo pesou. Sem a
+        // segunda, uma fatura exportada teria linhas de 03/01 dentro do
+        // período de dezembro sem nada explicando por quê.
+        // O FILTRO continua na competência: exportar "2026" é exportar o que
+        // contou em 2026, não o que foi comprado em 2026.
+        $sql = "SELECT COALESCE(l.data_compra, l.data_competencia) AS data,
+                       l.data_competencia AS mes_competencia, l.tipo, c.nome AS categoria,
                        c.tipo AS categoria_tipo, l.descricao, l.valor,
                        l.despesa_fixa_id IS NOT NULL AS de_despesa_fixa
                   FROM lancamentos l
@@ -91,13 +105,26 @@ final class PdoLancamentoRepository
      * outro usuário, ou que não seja variável, insere zero linhas em vez de
      * criar o gasto. Por isso o retorno importa a quem importa em lote.
      */
-    public function adicionarGasto(int $userId, int $categoria, string $descricao, float $valor, string $data): bool
-    {
+    /**
+     * @param string      $data       mês em que o gasto conta (data_competencia)
+     * @param string|null $dataCompra dia real da compra, quando difere do mês
+     *                                em que ela pesa — o caso da fatura de
+     *                                cartão. NULL no lançamento comum, onde as
+     *                                duas datas são a mesma coisa.
+     */
+    public function adicionarGasto(
+        int $userId,
+        int $categoria,
+        string $descricao,
+        float $valor,
+        string $data,
+        ?string $dataCompra = null
+    ): bool {
         $statement = $this->pdo->prepare(
-            "INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia)
-             SELECT ?, id, ?, ?, 'gasto', ? FROM categorias WHERE id = ? AND tipo = 'variavel' AND usuario_id = ?"
+            "INSERT INTO lancamentos (usuario_id, categoria_id, descricao, valor, tipo, data_competencia, data_compra)
+             SELECT ?, id, ?, ?, 'gasto', ?, ? FROM categorias WHERE id = ? AND tipo = 'variavel' AND usuario_id = ?"
         );
-        $statement->execute([$userId, $descricao, $valor, $data, $categoria, $userId]);
+        $statement->execute([$userId, $descricao, $valor, $data, $dataCompra, $categoria, $userId]);
 
         return $statement->rowCount() > 0;
     }
@@ -113,12 +140,21 @@ final class PdoLancamentoRepository
     public function chavesNoPeriodo(int $userId, string $de, string $ate): array
     {
         $statement = $this->pdo->prepare(
-            "SELECT CONCAT_WS('|', data_competencia, descricao, CAST(valor AS CHAR)) AS chave
+            // A chave é a data REAL da compra, não a competência. Depois que o
+            // mês passou a ser escolhido no arquivo inteiro, toda linha de uma
+            // fatura divide a mesma competência: por competência, duas compras
+            // de dias diferentes com mesma descrição e mesmo valor (dois cafés
+            // no mesmo lugar) viravam "duplicada" e uma delas sumia calada.
+            //
+            // Os dois ramos do OR, em vez de COALESCE no WHERE: assim cada um
+            // usa o seu índice. COALESCE(...) BETWEEN força varredura.
+            "SELECT CONCAT_WS('|', COALESCE(data_compra, data_competencia), descricao, CAST(valor AS CHAR)) AS chave
                FROM lancamentos
               WHERE usuario_id = ? AND tipo = 'gasto'
-                AND data_competencia BETWEEN ? AND ?"
+                AND ((data_compra IS NOT NULL AND data_compra BETWEEN ? AND ?)
+                  OR (data_compra IS NULL AND data_competencia BETWEEN ? AND ?))"
         );
-        $statement->execute([$userId, $de, $ate]);
+        $statement->execute([$userId, $de, $ate, $de, $ate]);
 
         $chaves = [];
         foreach ($statement->fetchAll(\PDO::FETCH_COLUMN) as $chave) {
@@ -189,6 +225,8 @@ final class PdoLancamentoRepository
     {
         $statement = $this->pdo->prepare(
             "SELECT l.id, l.categoria_id, l.descricao, l.valor, l.data_competencia,
+                    l.data_compra,
+                    COALESCE(l.data_compra, l.data_competencia) AS data,
                     DATE_FORMAT(l.data_competencia, '%Y-%m') AS mes,
                     EXISTS (
                         SELECT 1 FROM historico_mensal h
@@ -205,15 +243,33 @@ final class PdoLancamentoRepository
         return $statement->fetch() ?: null;
     }
 
+    /**
+     * Editar mexe na data que a pessoa está VENDO, que é a da lista.
+     *
+     * No lançamento comum (data_compra NULL) essa data é a competência, e nada
+     * muda em relação a antes. Na linha vinda de fatura é a data da compra — e
+     * então é ela que se corrige, deixando a competência onde está. Sem essa
+     * distinção, arrumar o dia de uma compra mudaria calado o mês em que ela
+     * pesa, e o total de dezembro mudaria porque alguém corrigiu um dia.
+     *
+     * Trocar o lançamento de mês não é trabalho deste formulário.
+     */
     public function atualizarGasto(int $userId, int $id, int $categoria, string $descricao, float $valor, string $data): bool
     {
         $statement = $this->pdo->prepare(
+            // ATENÇÃO à ordem do SET: no UPDATE do MySQL as atribuições valem
+            // da esquerda para a direita e cada uma enxerga as anteriores já
+            // aplicadas. A primeira linha abaixo lê l.data_compra para decidir,
+            // e só escreve em data_competencia; a segunda ainda lê o valor
+            // ORIGINAL de data_compra. Inverter as duas quebraria isso.
             "UPDATE lancamentos l
                JOIN categorias c ON c.id = ? AND c.tipo = 'variavel' AND c.usuario_id = l.usuario_id
-                SET l.categoria_id = c.id, l.descricao = ?, l.valor = ?, l.data_competencia = ?
+                SET l.categoria_id = c.id, l.descricao = ?, l.valor = ?,
+                    l.data_competencia = IF(l.data_compra IS NULL, ?, l.data_competencia),
+                    l.data_compra      = IF(l.data_compra IS NULL, NULL, ?)
               WHERE l.id = ? AND l.usuario_id = ? AND l.despesa_fixa_id IS NULL"
         );
-        $statement->execute([$categoria, $descricao, $valor, $data, $id, $userId]);
+        $statement->execute([$categoria, $descricao, $valor, $data, $data, $id, $userId]);
 
         return $statement->rowCount() > 0;
     }

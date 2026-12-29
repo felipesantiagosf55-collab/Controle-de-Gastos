@@ -10,6 +10,8 @@ use App\Services\ImportacaoService;
  * @var array<int, array<string, mixed>> $categorias
  * @var list<array{data: string, descricao: string, valor: float, credito: bool, situacao: string}>|null $linhas
  * @var list<string> $problemas
+ * @var string $mesEscolhido
+ * @var list<string> $mesesPossiveis
  */
 
 $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -18,6 +20,8 @@ $csrf = $csrf ?? '';
 $categorias = $categorias ?? [];
 $linhas = $linhas ?? null;
 $problemas = $problemas ?? [];
+$mesEscolhido = $mesEscolhido ?? date('Y-m');
+$mesesPossiveis = $mesesPossiveis ?? [$mesEscolhido];
 
 // Rótulo curto para a etiqueta, e singular/plural para a frase do resumo.
 $situacoes = [
@@ -110,6 +114,23 @@ $novas = $contagem[ImportacaoService::NOVA] ?? 0;
 
     <form method="post" action="/importar/confirmar">
         <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+
+        <div class="form-card">
+            <label>Lançar tudo no mês de
+                <select name="mes_competencia">
+                    <?php foreach ($mesesPossiveis as $opcao): ?>
+                        <option value="<?= $e($opcao) ?>"<?= $opcao === $mesEscolhido ? ' selected' : '' ?>>
+                            <?= $e(\App\Core\Mes::porExtenso($opcao)) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <small class="dica">
+                A fatura inteira conta neste mês, mesmo quando as compras são de
+                meses diferentes — é o salário que paga ela. O dia de cada compra
+                continua guardado e aparece na lista de gastos.
+            </small>
+        </div>
 
         <?php if ($novas > 0 && count($categorias) > 1): ?>
             <div class="form-card">

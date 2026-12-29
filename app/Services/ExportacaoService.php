@@ -35,6 +35,7 @@ final class ExportacaoService
         foreach ($registros as $registro) {
             $linhas[] = [
                 Planilha::data((string) $registro['data']),
+                Planilha::data((string) $registro['mes_competencia']),
                 (string) $registro['tipo'],
                 (string) $registro['categoria'],
                 (string) $registro['categoria_tipo'],
@@ -49,7 +50,10 @@ final class ExportacaoService
             // reconhece: é o que deixa o arquivo voltar pelo /importar.
             'nome' => 'lancamentos-' . ($ano === null ? 'tudo' : (string) $ano) . '-' . date('Y-m-d') . '.csv',
             'conteudo' => Planilha::csv(
-                ['Data', 'Tipo', 'Categoria', 'Tipo da categoria', 'Descrição', 'Valor', 'De despesa fixa'],
+                // "Mês de competência" é coluna nova e fica DEPOIS de "Data":
+                // o ExtratoCsv acha as colunas pelo nome, então acrescentar uma
+                // não atrapalha o arquivo voltar pelo /importar.
+                ['Data', 'Mês de competência', 'Tipo', 'Categoria', 'Tipo da categoria', 'Descrição', 'Valor', 'De despesa fixa'],
                 $linhas
             ),
             'linhas' => count($linhas),

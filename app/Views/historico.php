@@ -8,17 +8,7 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, '
 $moeda = static fn (mixed $v): string => 'R$ ' . number_format((float) $v, 2, ',', '.');
 
 /** "2026-11" é como o banco guarda, não como alguém lê. */
-$mesPorExtenso = static function (mixed $mes): string {
-    $nomes = [1 => 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-              'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-    $partes = explode('-', (string) $mes);
-
-    if (count($partes) < 2 || !isset($nomes[(int) $partes[1]])) {
-        return (string) $mes;
-    }
-
-    return $nomes[(int) $partes[1]] . ' de ' . $partes[0];
-};
+$mesPorExtenso = static fn (mixed $mes): string => \App\Core\Mes::porExtenso($mes);
 
 $historico = $historico ?? [];
 ?>

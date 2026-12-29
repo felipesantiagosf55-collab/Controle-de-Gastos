@@ -168,6 +168,81 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### A fatura conta num mês só, e o dia da compra não se perde
+
+Dois cartões com regras diferentes mostraram que `lancamentos` tinha **uma data
+fazendo dois trabalhos**: quando o gasto aconteceu e em que mês ele pesa. Para
+pix e dinheiro é a mesma coisa. Para fatura de cartão não é.
+
+O caso concreto: um cartão que fecha dia 05 é pago com o salário do mês
+anterior. A fatura que fecha em 05/01 traz compras de 06/12 a 05/01, e todas
+saem do salário de dezembro. Gravando a data de cada compra como competência,
+a mesma fatura caía **rachada em dois meses** e nenhum dos dois batia com o que
+saiu do bolso.
+
+Agora são duas colunas: `data_competencia` é o mês em que o gasto conta,
+`data_compra` é o dia em que ele aconteceu. `data_compra` é NULL no lançamento
+digitado à mão, onde as duas são a mesma coisa — por isso a coluna é anulável,
+em vez de repetir a competência em cada linha que já existia.
+
+Na tela de importar, o mês vale para o **arquivo inteiro** e vem escolhido por
+um palpite: o mês onde está a maioria das compras, ignorando os créditos
+(pagamento da fatura não é compra, e deixá-lo votar puxaria o palpite para o
+mês em que a fatura foi paga). Empate vai para o mais recente. É um palpite
+sobre o conteúdo do arquivo, e dá para trocar antes de confirmar.
+
+Medido com uma fatura de teste que atravessa a virada do ano — quatro compras
+de dezembro, duas de janeiro:
+
+| | antes | agora |
+|---|---|---|
+| dezembro | 4 lançamentos | **6 lançamentos, R$ 605,20** |
+| janeiro | 2 lançamentos | 0 |
+| dia da compra | era a competência | guardado em `data_compra` |
+
+#### A armadilha que isso abriu, e que o teste pegou
+
+Escolher o mês faz toda linha da fatura dividir a mesma competência. A chave de
+duplicata usava a competência — então **duas compras iguais em dias diferentes**
+("Padaria R$ 24,50" em 27/12 e em 04/01) viravam a mesma coisa, e uma sumiria
+calada. A chave passou a ser a data real: `COALESCE(data_compra,
+data_competencia)`.
+
+No `WHERE` são dois ramos de `OR` em vez de `COALESCE`, para cada um usar o seu
+índice — `COALESCE(...) BETWEEN` força varredura da tabela.
+
+#### Editar mexe na data que a pessoa está vendo
+
+A lista mostra o dia da compra. Então editar corrige **esse** dia, e a
+competência fica onde está: sem essa distinção, arrumar o dia de uma compra
+mudaria calado o mês em que ela pesa, e o total de dezembro mudaria porque
+alguém corrigiu um dia. No lançamento comum nada muda — a data editada é a
+competência, como sempre foi.
+
+A ordem do `SET` no `UPDATE` importa e está comentada no código: as atribuições
+valem da esquerda para a direita e cada uma enxerga as anteriores já aplicadas.
+É a mesma pegadinha que já tinha mordido em `tentativas_login`.
+
+#### O que foi junto
+
+O arquivo exportado ganhou a coluna **"Mês de competência"**, senão uma fatura
+exportada teria linhas de 03/01 dentro do período de dezembro sem nada
+explicando por quê. O `ExportacaoService` prometia em comentário que o arquivo
+volta pelo `/importar` e isso não tinha teste; agora tem.
+
+O nome do mês por extenso estava copiado em `dashboard.php` e `historico.php`, e
+a tela de importar seria a terceira cópia — virou `App\Core\Mes`. Não usa
+`IntlDateFormatter` de propósito: a extensão `intl` não é garantida na
+hospedagem.
+
+#### O que ainda não funciona
+
+O mês **fechado** continua recusando. Como todo mês anterior ao atual é fechado
+sozinho, importar uma fatura em janeiro para dezembro ainda esbarra nisso. É o
+próximo passo, e a boa notícia é que `historico_mensal` é um retrato calculado:
+reabrir não perde nada, basta apagar a linha e deixar o próximo fechamento
+recalcular.
+
 ### Dois gráficos grandes, não quatro quadrantes
 
 Os gráficos do painel ficam um embaixo do outro. A mudança é de uma linha, mas
