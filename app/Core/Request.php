@@ -6,7 +6,9 @@ final class Request
     public function __construct(
         public readonly string $method,
         public readonly string $path,
+        /** @var array<string, mixed> */
         public readonly array $query = [],
+        /** @var array<string, mixed> */
         public readonly array $body = []
     ) {}
     public static function capture(): self

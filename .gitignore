@@ -1,4 +1,14 @@
 .env
 database.sqlite
-uploads/avatars/*
-!uploads/avatars/.gitkeep
+public/uploads/avatars/*
+!public/uploads/avatars/.gitkeep
+# Dev
+/vendor/
+/.phpunit.cache/
+
+# Backups de todas as contas. Nunca versionar: é o arquivo mais sensível da
+# instalação, e um commit dele é irreversível no histórico.
+/backups/
+
+# Relatório que o CI gera para virar anotação. Não serve versionado.
+junit.xml

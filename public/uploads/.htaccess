@@ -1,0 +1,17 @@
+# Esta pasta recebe arquivos enviados por usuários. Nada aqui pode ser executado:
+# as imagens são servidas como conteúdo estático e qualquer script é entregue
+# como texto puro, nunca interpretado.
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php5.c>
+    php_flag engine off
+</IfModule>
+
+Options -ExecCGI -Indexes
+AddType text/plain .php .phtml .phps .php3 .php4 .php5 .php7 .phar .cgi .pl .py .sh .htm .html
+RemoveHandler .php .phtml .phar .cgi .pl .py .sh

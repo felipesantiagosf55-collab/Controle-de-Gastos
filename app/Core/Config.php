@@ -4,6 +4,7 @@ namespace App\Core;
 final class Config
 {
     private static bool $loaded = false;
+    /** @var array<string, string> */
     private static array $values = [];
     public static function get(string $key, mixed $default = null): mixed
     {
