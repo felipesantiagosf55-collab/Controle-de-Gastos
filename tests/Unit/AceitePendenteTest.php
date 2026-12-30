@@ -166,51 +166,6 @@ final class AceitePendenteTest extends TestCase
         return ['cabecalho' => ['header.php'], 'rodape' => ['footer.php']];
     }
 
-    /**
-     * O aviso de cookies fica calado nesta tela.
-     *
-     * Duas perguntas de consentimento na mesma tela fazem a pessoa responder a
-     * primeira que atrapalha; no celular o aviso cobria justamente as saídas de
-     * quem não quer concordar.
-     */
-    public function testATelaNaoMostraOAvisoDeCookies(): void
-    {
-        $view = (string) file_get_contents(self::RAIZ . '/app/Views/aceite.php');
-
-        self::assertMatchesRegularExpression('~\$semAvisoCookies\s*=\s*true~', $view);
-    }
-
-    public function testORodapeObedeceABandeiraDoAviso(): void
-    {
-        $rodape = (string) file_get_contents(self::RAIZ . '/app/Views/partials/footer.php');
-
-        self::assertStringContainsString('if (empty($semAvisoCookies)):', $rodape);
-    }
-
-    /**
-     * Calar o aviso não pode calar o gancho.
-     *
-     * O script define window.cookiesNaoEssenciais ANTES de procurar o elemento
-     * e desiste depois. Inverter essa ordem deixaria a tela de aceite sem o
-     * gancho, e o dia em que algo não essencial entrar é o dia em que isso
-     * importa.
-     */
-    public function testOGanchoEhDefinidoAntesDeProcurarOAviso(): void
-    {
-        $rodape = (string) file_get_contents(self::RAIZ . '/app/Views/partials/footer.php');
-
-        $gancho = strpos($rodape, 'window.cookiesNaoEssenciais = function');
-        $busca  = strpos($rodape, "getElementById('aviso-cookies')");
-
-        self::assertIsInt($gancho);
-        self::assertIsInt($busca);
-        self::assertLessThan(
-            $busca,
-            $gancho,
-            'o gancho precisa existir mesmo nas telas que não imprimem o aviso'
-        );
-    }
-
     public function testOCheckboxDaTelaNaoNasceMarcado(): void
     {
         $view = (string) file_get_contents(self::RAIZ . '/app/Views/aceite.php');

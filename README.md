@@ -171,7 +171,7 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 ### Conformidade com a LGPD, sem teatro
 
 Três páginas públicas — `/privacidade`, `/termos`, `/cookies` —, consentimento
-registrado no cadastro e um aviso de cookies. Públicas de propósito: exigir
+registrado no cadastro. Públicas de propósito: exigir
 login para ler a política de privacidade seria escondê-la de quem ainda está
 decidindo se cria conta.
 
@@ -187,18 +187,47 @@ não teria:
 
 Uma política que omitisse esses dois não seria mais curta: seria falsa.
 
-**O aviso de cookies diz a verdade sobre o que existe.** O site tem um cookie,
-o de sessão, e nenhum script de terceiro — conferido no código, não suposto:
-o único `setcookie` é o que APAGA a sessão no logout. Então os botões
-*Aceitar todos* e *Rejeitar todos* existem, guardam a escolha, e a Política de
-Cookies explica que hoje nenhum dos dois muda o que é carregado, porque não há
-cookie não essencial para aceitar ou recusar. Insinuar rastreamento que não
-existe seria o inverso de transparência.
+**Não há aviso de cookies, e isso foi uma decisão, não um esquecimento.** O
+site tem um cookie, o de sessão, e nenhum script de terceiro — conferido no
+código, não suposto: o único `setcookie` do projeto é o que APAGA a sessão no
+logout. Cookie essencial não pede consentimento; a base legal é a execução do
+contrato.
 
-Para a escolha não virar enfeite, o script expõe
-`window.cookiesNaoEssenciais()`. É o gancho que obriga quem introduzir algo não
-essencial amanhã a perguntar antes, em vez de só acrescentar a tag e esquecer
-que havia um aviso na tela.
+O aviso existiu por um dia. Tinha *Aceitar todos* e *Rejeitar todos*, e a
+Política de Cookies explicava honestamente que nenhum dos dois mudava coisa
+alguma. Rotular com honestidade um controle inútil não o torna útil: um
+"Rejeitar todos" que não rejeita nada ensina a clicar em caixa de consentimento
+sem ler, e esse hábito cobra caro no site seguinte, que tem rastreamento de
+verdade.
+
+Ele também já tinha cobrado aqui: foi preciso calá-lo na tela de aceite porque
+cobria as saídas de quem não quer concordar com os termos. Aquilo parecia
+ajuste de layout; era ruído colidindo com sinal.
+
+**O que o aviso prometia, um teste cumpre.** A defesa que eu alegava para ele —
+"obriga quem introduzir rastreamento a perguntar antes" — não se sustentava:
+quem colasse uma tag de analytics simplesmente não chamaria o gancho, e o
+banner seguiria na tela sem efeito. Banner nunca pegou ninguém.
+
+`tests/Unit/SemRastreamentoTest.php` pega. Ele varre views, CSS e JS e quebra o
+CI se aparecer `src`/`href` para outro domínio, um `@import` de fonte externa,
+ou um `setcookie` fora da linha do logout — essa última verificada por
+`token_get_all`, porque a primeira versão procurava a palavra e acusou o próprio
+comentário que explica a regra. Teste que dispara em documentação ensina a parar
+de documentar.
+
+Provado com quatro mutações: tag do Google Tag Manager, `@import` do Google
+Fonts, `setcookie` novo numa view, e o `setcookie` do logout passando a gravar
+valor. Os quatro ficam vermelhos, nomeando arquivo e domínio.
+
+**O limite, dito de frente:** isso pega a forma como rastreamento de fato entra
+num projeto — uma tag colada, um import, um pixel. Não pega JavaScript que
+monte a URL em tempo de execução. Contra isso não há teste de texto que valha;
+vale revisão. Verde aqui não é garantia.
+
+O gancho `window.cookiesNaoEssenciais()` fica, porque é barato e porque dá a
+quem for introduzir algo não essencial um lugar para perguntar. No dia em que
+isso acontecer, o aviso volta — com botões que fazem alguma coisa.
 
 **O consentimento é validado no servidor.** O `required` do checkbox vive no
 navegador, e o navegador não é quem manda o POST. Testado burlando o
@@ -259,21 +288,14 @@ entrada mal escrita não protege nada e parece que protege.
 A comparação de rota é exata, não "começa com" — liberar `/perfil` não pode
 abrir `/perfil/senha` junto.
 
-**A tela não desenha a navegação, nem o aviso de cookies.** Com quase toda rota
+**A tela não desenha a navegação.** Com quase toda rota
 voltando para o próprio aviso, um menu ali seria feito de itens que não levam a
 lugar nenhum: parece saída e não é. O layout ganhou `$semNavegacao`, a mesma
 tela nua que o login usa, e as saídas que funcionam ficam no corpo da página.
 
-`$semAvisoCookies` cala o banner na mesma tela. Duas perguntas de consentimento
-disputando o mesmo espaço fazem a pessoa responder a primeira que atrapalha, e
-no celular o aviso cobria justamente a lista de saídas de quem não quer
-concordar. Não é supressão: a escolha é adiada, e o banner reaparece na tela
-seguinte com a resposta ainda em aberto.
-
-O gancho `window.cookiesNaoEssenciais` continua existindo nessa tela, porque o
-script o define ANTES de procurar o elemento e só então desiste. Há um teste
-sobre essa ordem — invertê-la deixaria uma tela sem o gancho, e o dia em que
-algo não essencial entrar é exatamente o dia em que isso importaria.
+Essa tela foi também o que expôs o problema do aviso de cookies: foi preciso
+calá-lo ali para não cobrir as saídas, e pouco depois o aviso saiu do site
+inteiro, pelo motivo descrito acima.
 
 **O aceite antigo não é apagado quando um novo chega.** Os registros se
 acumulam, então dá para dizer a que texto a pessoa disse sim e quando. Um

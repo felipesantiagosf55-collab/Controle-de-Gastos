@@ -64,7 +64,6 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, '
         <li><code>tema</code> — se você escolheu o modo claro ou escuro.</li>
         <li><code>menu</code> — se você fixou o menu lateral aberto.</li>
         <li><code>guia-visto</code> — se o passo a passo já abriu uma vez.</li>
-        <li><code>cookies</code> — a sua resposta ao aviso de cookies.</li>
     </ul>
     <p>
         Limpar os dados do site no seu navegador apaga todas elas, sem nenhum efeito
@@ -79,11 +78,19 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, '
         saia para outro domínio.
     </p>
     <p>
-        Por isso o aviso de cookies tem os botões <em>Aceitar todos</em> e
-        <em>Rejeitar todos</em>, mas hoje nenhum dos dois muda o que é carregado:
-        não existe cookie não essencial para aceitar ou recusar. A escolha fica
-        guardada e passa a valer no dia em que algo não essencial for introduzido —
-        e, se isso acontecer, esta página e a versão dos termos mudam antes.
+        <strong>E por isso não há aviso de cookies neste site.</strong> Um banner com
+        <em>Aceitar todos</em> e <em>Rejeitar todos</em> onde nenhum dos dois botões
+        muda o que é carregado não protegeria você de nada — só ensinaria a clicar em
+        caixa de consentimento sem ler, hábito que cobra caro no próximo site. Cookie
+        essencial não pede consentimento: a base legal do cookie de sessão é a
+        execução do contrato, não o seu aceite.
+    </p>
+    <p>
+        Se um dia algo não essencial for introduzido aqui, o aviso aparece — com
+        botões que fazem alguma coisa —, esta página muda e a versão dos termos sobe,
+        e você é perguntado de novo no acesso seguinte. Não é promessa de boa vontade:
+        há um teste automático que impede a mudança de entrar em silêncio, descrito no
+        README do projeto.
     </p>
 
     <h2>Como controlar</h2>

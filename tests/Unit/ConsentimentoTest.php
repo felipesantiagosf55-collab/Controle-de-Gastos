@@ -199,26 +199,7 @@ final class ConsentimentoTest extends TestCase
         }
     }
 
-    public function testOAvisoDeCookiesTemAsTresSaidas(): void
-    {
-        $footer = self::arquivo('app/Views/partials/footer.php');
 
-        self::assertStringContainsString('data-cookies="aceitar"', $footer);
-        self::assertStringContainsString('data-cookies="rejeitar"', $footer);
-        self::assertMatchesRegularExpression(
-            '~aviso-cookies.*?href="/cookies"~s',
-            $footer,
-            'o aviso precisa levar à Política de Cookies'
-        );
-    }
-
-    public function testOAvisoNasceEscondidoEQuemDecideEhOScript(): void
-    {
-        $footer = self::arquivo('app/Views/partials/footer.php');
-
-        // Sem o hidden no HTML, o aviso pisca na tela de quem já respondeu.
-        self::assertMatchesRegularExpression('~id="aviso-cookies"[^>]*\bhidden\b~', $footer);
-    }
 
     /**
      * O gancho para o dia em que entrar algo não essencial.

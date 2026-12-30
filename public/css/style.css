@@ -2033,55 +2033,10 @@ button.destrutivo:hover {
 }
 .rodape-legal a:hover { color: var(--tinta); text-decoration: underline; }
 
-.aviso-cookies {
-    position: fixed;
-    z-index: 40;
-    right: 1rem;
-    bottom: 1rem;
-    left: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 0.9rem;
-    width: min(27rem, calc(100vw - 2rem));
-    padding: 1.1rem 1.2rem;
-    border: 1px solid var(--regua);
-    border-radius: var(--raio-painel);
-    background: var(--carta);
-    box-shadow: var(--vidro-sombra);
-}
-.aviso-cookies[hidden] { display: none; }
-.aviso-cookies p {
-    margin: 0;
-    color: var(--tinta-media);
-    font-size: 0.9375rem;
-    line-height: 1.55;
-}
-.aviso-cookies-acoes {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-}
-.aviso-cookies button { padding: 0.5rem 0.9rem; font-size: 0.9375rem; }
-.aviso-cookies button.secundario {
-    background: transparent;
-    border-color: var(--regua-forte);
-    color: var(--tinta-media);
-}
-.aviso-cookies button.secundario:hover { background: var(--papel); color: var(--tinta); }
-
 @media (max-width: 48rem) {
-    /* Acima da barra de vidro, pela mesma conta do toast: ela ocupa ~52px mais
-       0.75rem de respiro, e 5.75rem passa por cima disso com folga. */
-    .aviso-cookies {
-        right: 0.75rem;
-        left: 0.75rem;
-        bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
-        width: auto;
-    }
     .rodape-legal { padding-bottom: 0.5rem; }
 }
 
 @media print {
-    .rodape-legal,
-    .aviso-cookies { display: none; }
+    .rodape-legal { display: none; }
 }
