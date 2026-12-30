@@ -1962,6 +1962,22 @@ button.destrutivo:hover {
 
 /* 46rem, e não os 1088px do .container: texto corrido a toda a largura da tela
    dá linhas de 150 caracteres, e ninguém lê uma política assim. */
+/* ----------------------------------------------------- Tela de erro (404)
+   Sem centralização vertical: a barra lateral e o topo do celular já fixam o
+   alto da página, e um bloco centrado na viewport brigaria com eles. */
+.erro { max-width: 34rem; }
+.erro-codigo {
+    margin: 0 0 0.25rem;
+    color: var(--tinta-media);
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+}
+.erro h1 { margin: 0 0 0.75rem; }
+.erro p { color: var(--tinta-media); line-height: 1.6; }
+.erro-saidas { margin-top: 1.5rem; }
+.erro-saidas a { color: var(--tinta); }
+
 .legal {
     max-width: 46rem;
 }

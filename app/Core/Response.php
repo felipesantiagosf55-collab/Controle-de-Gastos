@@ -4,8 +4,19 @@ namespace App\Core;
 final class Response
 {
     /** @param array<string, mixed> $data */
-    public static function view(string $view, array $data = []): void
+    /**
+     * @param array<string, mixed> $data
+     * @param int $status Código HTTP. Precisa ser definido ANTES de qualquer
+     *                    saída: depois do primeiro echo o cabeçalho já foi, e
+     *                    http_response_code() falha calada. É por isso que ele
+     *                    mora aqui, e não dentro da view.
+     */
+    public static function view(string $view, array $data = [], int $status = 200): void
     {
+        if ($status !== 200) {
+            http_response_code($status);
+        }
+
         extract($data, EXTR_SKIP);
         require dirname(__DIR__) . '/Views/' . $view . '.php';
     }
