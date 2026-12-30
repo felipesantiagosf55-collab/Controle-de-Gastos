@@ -38,7 +38,12 @@ final class Router
         }
 
         if ($handler === null) {
-            Response::text('Página não encontrada', 404);
+            // Tela, e não texto puro: quem chega aqui normalmente é alguém que
+            // errou o endereço ou seguiu link velho, e precisa de um caminho de
+            // volta. O 404 no cabeçalho continua -- página de erro que responde
+            // 200 engana robô e monitoramento, e é o engano mais comum deste
+            // tipo de tela.
+            Response::view('404', [], 404);
             return;
         }
 

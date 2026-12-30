@@ -168,6 +168,38 @@ Três decisões explicam o visual, e vale conhecê-las antes de mexer no CSS:
 - **O raio de borda carrega hierarquia:** zero nas linhas de tabela, 6px no que se
   clica, 14px no que é painel. Um raio só para tudo achata a hierarquia.
 
+### Uma tela de 404 que responde 404
+
+O que mais importa nesta tela não é o texto, é o cabeçalho. Página de erro que
+responde **200** parece certa na tela e mente para todo o resto: buscador
+indexa, monitoramento não acusa, cliente HTTP acha que achou. É o engano mais
+comum deste tipo de tela, e não aparece olhando. `Response::view()` ganhou um
+`$status` opcional, definido ANTES do `require` — depois do primeiro `echo` o
+cabeçalho já foi e `http_response_code()` falha calada.
+
+**A tela não repete o endereço pedido, e isso é deliberado.** Escapar resolveria
+o XSS, mas não o outro problema: alguém monta
+`/sua-conta-foi-bloqueada-ligue-0800-xxx`, tira print, e o site parece estar
+dizendo aquilo. O ganho seria pequeno — a barra de endereço já mostra o que foi
+digitado.
+
+A navegação fica, ao contrário da tela de aceite: aqui todo item do menu
+funciona, e é por ele que a pessoa sai. Os atalhos são links de texto porque
+este projeto não tem link com cara de botão em tela nenhuma; página de erro não
+é lugar de estrear padrão visual. Eu escrevi `class="botao"` na primeira versão
+e a classe não existia.
+
+**Um teste que mentia.** A garantia de não repetir o endereço estava coberta por
+um teste que montava o `Request` direto e nunca tocava em `$_SERVER`. Pus uma
+view que ecoava `REQUEST_URI` para ver o teste falhar, e ele passou verde: a
+view imprimia string vazia. Falsa confiança exatamente na propriedade que eu
+tinha acabado de chamar de mais importante. Com `$_SERVER['REQUEST_URI']`
+preenchido no auxiliar, a mesma mutação falha e nomeia a isca.
+
+O 404 do feed `.ics` continua à parte, em texto puro: um cliente de calendário
+não quer HTML, e lá o 404 é medida de privacidade — um 403 confirmaria que o
+endereço existe.
+
 ### Conformidade com a LGPD, sem teatro
 
 Três páginas públicas — `/privacidade`, `/termos`, `/cookies` —, consentimento
